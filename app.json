@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "GeoCareer AR",
+    "slug": "geocareer-ar",
+    "scheme": "geocareer-ar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#5146E5"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.gov.pgrkam.geocareerar"
+    },
+    "android": {
+      "package": "in.gov.pgrkam.geocareerar",
+      "adaptiveIcon": {
+        "backgroundColor": "#5146E5",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://geocareer-ar.local"
+        }
+      ],
+      "expo-font",
+      "expo-secure-store"
+    ]
+  }
+}
