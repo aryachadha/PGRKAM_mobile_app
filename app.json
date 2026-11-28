@@ -42,6 +42,13 @@
         {
           "photosPermission": "Allow GeoCareer AR to select a profile picture from your photo library."
         }
+      ],
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow GeoCareer AR to access your location to discover nearby jobs, gigs, skill centers, and AR opportunities."
+        }
       ]
     ]
   }

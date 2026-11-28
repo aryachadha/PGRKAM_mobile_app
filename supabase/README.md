@@ -8,6 +8,7 @@ Apply migrations in order inside your Supabase SQL Editor or via Supabase CLI (`
 2. `supabase/migrations/0002_jobs_skills_applications.sql` — `skills`, `candidate_skills`, `jobs`, `job_skills`, `applications`, `saved_jobs`, `skill_programs`, `counselling_programs`
 3. `supabase/migrations/0003_preferences_notifications_analytics.sql` — `user_preferences`, `location_history`, `candidate_availability`, `notifications`, `notification_preferences`, `user_activity`, `recommendation_history`
 4. `supabase/migrations/0004_rls_policies.sql` — Row Level Security across all 19 tables + `avatars` and `resumes` storage policies
+5. `supabase/migrations/0005_geospatial_rpc.sql` — Indexed bounding-box + exact Haversine `get_nearby_opportunities` PostgreSQL RPC
 
 ## Seeding Demo Punjab Data
 
