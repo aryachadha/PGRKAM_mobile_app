@@ -1,6 +1,6 @@
-# GeoCareer AR – Database Schema (Planned for Phase 2+)
+# GeoCareer AR – Database Schema
 
-> **Status:** Planned & Documented in Phase 1; migrations and RLS policies will be implemented in Phase 2 (`supabase/migrations/`).
+> **Status:** Implemented in Phase 2 (`supabase/migrations/0001`–`0004` + `supabase/seed.sql`).
 
 ## Core Tables
 

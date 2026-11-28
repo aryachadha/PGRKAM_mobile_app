@@ -8,15 +8,15 @@ Built with **React Native, Expo SDK 58 (Expo Go), JavaScript (no TypeScript), Ex
 
 ## Project Structure
 
-- `src/app/` — Expo Router role-aware routes (`onboarding`, `(candidate)`, `(employer)`, `(admin)`)
+- `src/app/` — Expo Router role-aware routes (`onboarding`, `(auth)`, `(candidate)`, `(employer)`, `(admin)`)
 - `src/components/` — 18 reusable design system primitives (`AppButton`, `AppInput`, `AppCard`, `AppHeader`, `BottomNavigation`, `JobCard`, `CandidateCard`, `LocationBadge`, `SkillChip`, `NotificationCard`, `EmptyState`, `LoadingState`, `ErrorState`, `FilterBottomSheet`, `CustomModal`, `MapMarker`, `ARJobMarker`, `StatusBadge`) + `ErrorBoundary`
 - `src/theme/` — Light & Dark mode tokens, gradients, Inter typography, spacing, and `ThemeProvider`
 - `src/store/` — Persisted Zustand stores for theme preference, onboarding state, and runtime auth shell
-- `src/services/` — Supabase client (`expo-secure-store` adapter) and TanStack `QueryClient`
+- `src/services/` — Supabase client (`expo-secure-store` adapter), auth service, profile & avatar upload service, and TanStack `QueryClient`
 - `src/features/` — Domain-separated modules (`auth`, `candidate`, `employer`, `admin`, `jobs`, `ar`, `maps`, `notifications`, `recommendations`, `onboarding`)
 - `backend/` — Auxiliary Node.js / Express service directory (Phases 6–8)
 - `ml-service/` — Standalone Python FastAPI + Scikit-learn ML recommendation service (Phase 8)
-- `supabase/` — PostgreSQL migrations, RLS policies, and Punjab seed scripts (Phase 2+)
+- `supabase/` — PostgreSQL migrations (`0001`–`0004` with 19 normalized tables & RLS) and Punjab demo seed (`seed.sql`)
 - `docs/` — Architecture, database schema, API specification, testing strategy, and setup guide
 
 ## Quick Start
