@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { candidateOnboardingSchema } from './schemas';
@@ -13,6 +21,7 @@ import {
   uploadAvatarImage,
   upsertCandidateProfile,
 } from '../../services/profileService';
+import { pickProfileImage } from '../../utils/mediaPicker';
 import { useAuthStore } from '../../store/authStore';
 import { PUNJAB_HUBS } from '../../constants';
 import { AppButton, AppCard, AppInput, SkillChip, StatusBadge } from '../../components';
@@ -104,28 +113,23 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
     setValue(fieldName, next, { shouldValidate: true });
   };
 
-  const handlePickAvatar = async () => {
+  const handlePickAvatar = async (source = 'library') => {
     setStatusNote({ type: '', text: '' });
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    const picked = await pickProfileImage(source);
+    if (picked.error) {
       setStatusNote({
         type: 'error',
-        text: 'Photo library permission was denied. Enable it in device settings to upload a picture.',
+        text: picked.error,
+        canOpenSettings: picked.canOpenSettings,
       });
       return;
     }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-    });
-
-    if (!result.canceled && result.assets?.[0]?.uri) {
-      setAvatarUri(result.assets[0].uri);
+    if (picked.uri) {
+      setAvatarUri(picked.uri);
     }
   };
+
+  const isLocalUnsavedAvatar = Boolean(avatarUri && !avatarUri.startsWith('http'));
 
   const saveMutation = useMutation({
     mutationFn: async (values) => {
@@ -173,12 +177,34 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
             </Text>
             <View style={styles.badgeRow}>
               <StatusBadge label={`${cand.profile_completion ?? 20}% Complete`} tone="accent" />
+              {avatarUri ? (
+                <StatusBadge
+                  label={isLocalUnsavedAvatar ? 'Local Preview (Unsaved)' : 'Cloud Persisted'}
+                  tone={isLocalUnsavedAvatar ? 'warning' : 'success'}
+                />
+              ) : null}
+            </View>
+            <View style={styles.badgeRow}>
               <AppButton
-                title="Change Photo"
+                title="Gallery"
                 size="sm"
                 variant="outline"
-                onPress={handlePickAvatar}
+                onPress={() => handlePickAvatar('library')}
               />
+              <AppButton
+                title="Camera"
+                size="sm"
+                variant="outline"
+                onPress={() => handlePickAvatar('camera')}
+              />
+              {statusNote.canOpenSettings ? (
+                <AppButton
+                  title="Open Settings"
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => Linking.openSettings()}
+                />
+              ) : null}
             </View>
           </View>
         </View>

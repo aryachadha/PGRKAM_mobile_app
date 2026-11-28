@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { employerOnboardingSchema } from './schemas';
 import { uploadAvatarImage, upsertEmployerProfile } from '../../services/profileService';
+import { pickProfileImage } from '../../utils/mediaPicker';
 import { useAuthStore } from '../../store/authStore';
 import { PUNJAB_HUBS } from '../../constants';
 import { AppButton, AppCard, AppInput, SkillChip, StatusBadge } from '../../components';
@@ -55,28 +55,23 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
 
   const watchedCity = useWatch({ control, name: 'city' });
 
-  const handlePickLogo = async () => {
+  const handlePickLogo = async (source = 'library') => {
     setStatusNote({ type: '', text: '' });
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    const picked = await pickProfileImage(source);
+    if (picked.error) {
       setStatusNote({
         type: 'error',
-        text: 'Photo library permission was denied. Enable it in device settings to upload a logo.',
+        text: picked.error,
+        canOpenSettings: picked.canOpenSettings,
       });
       return;
     }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-    });
-
-    if (!result.canceled && result.assets?.[0]?.uri) {
-      setAvatarUri(result.assets[0].uri);
+    if (picked.uri) {
+      setAvatarUri(picked.uri);
     }
   };
+
+  const isLocalUnsavedLogo = Boolean(avatarUri && !avatarUri.startsWith('http'));
 
   const saveMutation = useMutation({
     mutationFn: async (values) => {
@@ -120,8 +115,33 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
               {emp.organization_name || 'Organization Profile'}
             </Text>
             <StatusBadge label={verificationMeta.label} tone={verificationMeta.tone} />
+            {avatarUri ? (
+              <StatusBadge
+                label={isLocalUnsavedLogo ? 'Local Preview (Unsaved)' : 'Cloud Persisted'}
+                tone={isLocalUnsavedLogo ? 'warning' : 'success'}
+              />
+            ) : null}
             <View style={styles.logoBtnWrap}>
-              <AppButton title="Upload Logo" size="sm" variant="outline" onPress={handlePickLogo} />
+              <AppButton
+                title="Gallery"
+                size="sm"
+                variant="outline"
+                onPress={() => handlePickLogo('library')}
+              />
+              <AppButton
+                title="Camera"
+                size="sm"
+                variant="outline"
+                onPress={() => handlePickLogo('camera')}
+              />
+              {statusNote.canOpenSettings ? (
+                <AppButton
+                  title="Open Settings"
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => Linking.openSettings()}
+                />
+              ) : null}
             </View>
           </View>
         </View>
@@ -301,7 +321,7 @@ const styles = StyleSheet.create({
   },
   logoImg: { width: 72, height: 72 },
   headerMeta: { flex: 1, gap: 6 },
-  logoBtnWrap: { alignSelf: 'flex-start' },
+  logoBtnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionTitle: { marginBottom: 12 },
   gap: { gap: 12 },
   subLabel: { marginTop: 14, marginBottom: 8 },

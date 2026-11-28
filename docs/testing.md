@@ -15,3 +15,5 @@ npm test
 - Reusable component rendering & interactions (`AppButton`, `AppInput`, `JobCard`, `StatusBadge`, `EmptyState`, `ErrorState`, `CandidateCard`, `ARJobMarker`)
 - Zustand store state transitions (theme toggle, role selection, onboarding completion, session clearing)
 - Phase 2 Zod validation (`loginSchema`, `registerSchema`, `forgotPasswordSchema`, `candidateOnboardingSchema`, `employerOnboardingSchema`), text sanitization, completion scoring, unconfigured Supabase guards, and form error rendering on `LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`, and `VerifyEmailScreen`
+- Phase 3 Haversine distance & bearing math, weighted baseline skill scoring, multi-criteria filtering/sorting, SQLite offline persistence (saved jobs, recently viewed, duplicate application guard, withdraw), and Candidate Home / Explore / Saved screen rendering
+- Phase 4 Foreground GPS permission & reverse geocoding (`expo-location`), denied permission fallback, Punjab city search, persisted `locationStore` consent & radius, `OpportunityMapView` marker preview, `LocationSelectorSheet`, and List/Map view switching in `ExploreJobsScreen`
