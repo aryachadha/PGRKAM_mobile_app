@@ -49,6 +49,12 @@
         {
           "locationWhenInUsePermission": "Allow GeoCareer AR to access your location to discover nearby jobs, gigs, skill centers, and AR opportunities."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow GeoCareer AR to access your camera to show nearby job and skill program overlays in AR."
+        }
       ]
     ]
   }
