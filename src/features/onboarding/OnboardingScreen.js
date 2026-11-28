@@ -218,6 +218,16 @@ export function OnboardingScreen() {
             size="lg"
             rightIcon={<Ionicons name="arrow-forward" size={18} color="#FFFFFF" />}
           />
+          <AppButton
+            title="Sign In / Create Account"
+            variant="ghost"
+            size="sm"
+            onPress={() => {
+              completeOnboarding(selectedRole);
+              router.replace('/(auth)/login');
+            }}
+            style={styles.authLinkBtn}
+          />
         </View>
       </View>
     );
@@ -428,6 +438,10 @@ const styles = StyleSheet.create({
   bottomFooter: {
     paddingHorizontal: 20,
     paddingTop: 8,
+    gap: 6,
+  },
+  authLinkBtn: {
+    marginTop: 2,
   },
   roleScroll: {
     paddingHorizontal: 20,

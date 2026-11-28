@@ -14,10 +14,12 @@ import {
 } from '@expo-google-fonts/inter';
 import { ThemeProvider, useTheme } from '../theme';
 import { queryClient } from '../services/queryClient';
+import { useAuthSession } from '../hooks/useAuthSession';
 import { ErrorBoundary, LoadingState } from '../components';
 
 function RootNavigator() {
   const { isDark } = useTheme();
+  useAuthSession();
 
   return (
     <>
@@ -25,6 +27,7 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
+        <Stack.Screen name="(auth)" />
         <Stack.Screen name="(candidate)" />
         <Stack.Screen name="(employer)" />
         <Stack.Screen name="(admin)" />

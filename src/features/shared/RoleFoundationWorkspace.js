@@ -76,7 +76,6 @@ export function RoleFoundationWorkspace({
   const selectedHub = useOnboardingStore((state) => state.selectedHub);
   const setSelectedHub = useOnboardingStore((state) => state.setSelectedHub);
   const setSelectedRole = useOnboardingStore((state) => state.setSelectedRole);
-  const resetOnboarding = useOnboardingStore((state) => state.resetOnboarding);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [savedIds, setSavedIds] = useState(['sample-1']);
@@ -145,22 +144,19 @@ export function RoleFoundationWorkspace({
           </Text>
           <View style={styles.actionRow}>
             <AppButton
+              title="Sign In / Account"
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push('/(auth)/login')}
+              leftIcon={<Ionicons name="person-circle-outline" size={16} color={colors.primary} />}
+              style={styles.flexBtn}
+            />
+            <AppButton
               title="Filter Hub & Radius"
               size="sm"
               variant="outline"
               onPress={() => setFilterVisible(true)}
               leftIcon={<Ionicons name="options-outline" size={16} color={colors.textPrimary} />}
-              style={styles.flexBtn}
-            />
-            <AppButton
-              title="Revisit Onboarding"
-              size="sm"
-              variant="secondary"
-              onPress={() => {
-                resetOnboarding();
-                router.replace('/onboarding');
-              }}
-              leftIcon={<Ionicons name="sparkles-outline" size={16} color={colors.primary} />}
               style={styles.flexBtn}
             />
           </View>
