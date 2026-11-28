@@ -21,6 +21,7 @@ export default function CandidateTabsLayout() {
           }}
         />
       ))}
+      <Tabs.Screen name="job/[id]" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -23,8 +23,13 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }) => children,
 }));
 
+const queryClients = [];
+
 const renderScreen = (ui) => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } },
+  });
+  queryClients.push(qc);
   return render(
     <QueryClientProvider client={qc}>
       <ThemeProvider>{ui}</ThemeProvider>
@@ -33,6 +38,11 @@ const renderScreen = (ui) => {
 };
 
 describe('Phase 2 Auth Screens', () => {
+  afterEach(() => {
+    while (queryClients.length) {
+      queryClients.pop().clear();
+    }
+  });
   it('validates LoginScreen form inputs before submitting', async () => {
     const { getByText } = await renderScreen(<LoginScreen />);
     await fireEvent.press(getByText('Sign In'));
