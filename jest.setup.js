@@ -37,8 +37,45 @@ jest.mock('expo-location', () => ({
   reverseGeocodeAsync: jest.fn(async () => [
     { district: 'Sector 17', city: 'Chandigarh', region: 'Chandigarh' },
   ]),
+  watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
+  watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
   Accuracy: { Balanced: 3 },
 }));
+
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    CameraView: ({ children, ...props }) => React.createElement(View, props, children),
+    useCameraPermissions: jest.fn(() => [
+      { granted: true, status: 'granted', canAskAgain: true },
+      jest.fn(async () => ({ granted: true, status: 'granted', canAskAgain: true })),
+    ]),
+  };
+});
+
+jest.mock('expo-sensors', () => ({
+  Magnetometer: {
+    isAvailableAsync: jest.fn(async () => true),
+    setUpdateInterval: jest.fn(),
+    addListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+}));
+
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: { View },
+    View,
+    useSharedValue: (init) => ({ value: init }),
+    useAnimatedStyle: (fn) => fn(),
+    withRepeat: (val) => val,
+    withSequence: (...vals) => vals[0],
+    withTiming: (val) => val,
+    Easing: { inOut: () => () => 0, ease: () => 0 },
+  };
+});
 
 jest.mock('react-native-maps', () => {
   const React = require('react');
