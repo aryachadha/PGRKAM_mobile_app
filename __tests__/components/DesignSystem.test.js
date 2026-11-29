@@ -5,12 +5,18 @@ import {
   ARJobMarker,
   AppButton,
   AppInput,
+  BottomNavigation,
   CandidateCard,
   EmptyState,
   ErrorState,
   JobCard,
   StatusBadge,
 } from '../../src/components';
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaProvider: ({ children }) => children,
+}));
 
 const renderWithTheme = (ui) => render(<ThemeProvider>{ui}</ThemeProvider>);
 
@@ -79,5 +85,52 @@ describe('Design System Reusable Components', () => {
     expect(getByText('No jobs yet')).toBeTruthy();
     await fireEvent.press(getByText('Try Again'));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports BottomNavigation with Expo Router SDK 58 emitter + navigateToTab and legacy navigation props', async () => {
+    const mockEmit = jest.fn(() => ({ defaultPrevented: false }));
+    const mockNavigateToTab = jest.fn();
+    const state = {
+      index: 0,
+      routes: [
+        { key: 'home-key', name: 'home' },
+        { key: 'explore-key', name: 'explore' },
+        { key: 'hidden-key', name: 'job/[id]' },
+      ],
+    };
+    const descriptors = {
+      'home-key': { options: { title: 'Home', tabBarIconName: 'home-outline' } },
+      'explore-key': { options: { title: 'Explore', tabBarIconName: 'compass-outline' } },
+      'hidden-key': { options: { href: null } },
+    };
+
+    const { getByText, queryByText } = await renderWithTheme(
+      <BottomNavigation
+        state={state}
+        descriptors={descriptors}
+        emitter={{ emit: mockEmit }}
+        navigateToTab={mockNavigateToTab}
+      />
+    );
+
+    expect(queryByText('job/[id]')).toBeNull();
+    await fireEvent.press(getByText('Explore'));
+    expect(mockEmit).toHaveBeenCalledWith({
+      type: 'tabPress',
+      target: 'explore-key',
+      canPreventDefault: true,
+    });
+    expect(mockNavigateToTab).toHaveBeenCalledWith('explore-key');
+
+    const legacyNav = {
+      emit: jest.fn(() => ({ defaultPrevented: false })),
+      navigate: jest.fn(),
+    };
+    const legacyScreen = await renderWithTheme(
+      <BottomNavigation state={state} descriptors={descriptors} navigation={legacyNav} />
+    );
+    await fireEvent.press(legacyScreen.getByText('Explore'));
+    expect(legacyNav.emit).toHaveBeenCalled();
+    expect(legacyNav.navigate).toHaveBeenCalledWith('explore', undefined);
   });
 });

@@ -13,6 +13,7 @@ import {
   CandidateCard,
   CustomModal,
   EmptyState,
+  ErrorState,
   FilterBottomSheet,
   LoadingState,
   LocationBadge,
@@ -74,6 +75,23 @@ export function DiscoverCandidatesScreen() {
 
   if (jobsQuery.isLoading && jobs.length === 0) {
     return <LoadingState message="Loading employer jobs..." />;
+  }
+
+  if ((jobsQuery.isError || candidatesQuery.isError) && candidates.length === 0) {
+    return (
+      <ErrorState
+        title="Unable to load candidate matches"
+        message={
+          jobsQuery.error?.message ||
+          candidatesQuery.error?.message ||
+          'Check your connection and retry.'
+        }
+        onRetry={() => {
+          jobsQuery.refetch();
+          candidatesQuery.refetch();
+        }}
+      />
+    );
   }
 
   return (

@@ -10,7 +10,14 @@ import { uploadAvatarImage, upsertEmployerProfile } from '../../services/profile
 import { pickProfileImage } from '../../utils/mediaPicker';
 import { useAuthStore } from '../../store/authStore';
 import { PUNJAB_HUBS } from '../../constants';
-import { AppButton, AppCard, AppInput, SkillChip, StatusBadge } from '../../components';
+import {
+  AppButton,
+  AppCard,
+  AppInput,
+  CustomModal,
+  SkillChip,
+  StatusBadge,
+} from '../../components';
 import { triggerSuccessHaptic } from '../../utils/haptics';
 
 const VERIFICATION_TONES = {
@@ -27,6 +34,7 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
 
   const emp = profile?.employerProfile || {};
   const [avatarUri, setAvatarUri] = useState(profile?.avatar_url || '');
+  const [pendingMediaSource, setPendingMediaSource] = useState(null);
   const [statusNote, setStatusNote] = useState({ type: '', text: '' });
 
   const verificationMeta =
@@ -98,7 +106,9 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
       <AppCard>
         <View style={styles.headerRow}>
           <Pressable
-            onPress={handlePickLogo}
+            onPress={() => setPendingMediaSource('library')}
+            accessibilityRole="button"
+            accessibilityLabel="Choose organization logo"
             style={[
               styles.logoBox,
               { backgroundColor: colors.primarySoft, borderRadius: radii.lg },
@@ -126,14 +136,22 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
                 title="Gallery"
                 size="sm"
                 variant="outline"
-                onPress={() => handlePickLogo('library')}
+                onPress={() => setPendingMediaSource('library')}
               />
               <AppButton
                 title="Camera"
                 size="sm"
                 variant="outline"
-                onPress={() => handlePickLogo('camera')}
+                onPress={() => setPendingMediaSource('camera')}
               />
+              {isLocalUnsavedLogo ? (
+                <AppButton
+                  title="Discard Preview"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setAvatarUri(profile?.avatar_url || '')}
+                />
+              ) : null}
               {statusNote.canOpenSettings ? (
                 <AppButton
                   title="Open Settings"
@@ -304,6 +322,25 @@ export function EmployerProfileForm({ mode = 'edit', onSaved }) {
         loading={saveMutation.isPending}
         fullWidth
         size="lg"
+      />
+
+      <CustomModal
+        visible={Boolean(pendingMediaSource)}
+        title={
+          pendingMediaSource === 'camera'
+            ? 'Camera Access for Organization Logo'
+            : 'Photo Library Access'
+        }
+        description="GeoCareer AR uses your camera or gallery strictly to preview an organization logo locally. Your logo is only persisted when you tap Save."
+        icon="camera-outline"
+        confirmLabel="Continue"
+        cancelLabel="Cancel"
+        onConfirm={async () => {
+          const src = pendingMediaSource;
+          setPendingMediaSource(null);
+          await handlePickLogo(src);
+        }}
+        onClose={() => setPendingMediaSource(null)}
       />
     </ScrollView>
   );

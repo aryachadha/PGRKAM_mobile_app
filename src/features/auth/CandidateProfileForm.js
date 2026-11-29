@@ -24,7 +24,14 @@ import {
 import { pickProfileImage } from '../../utils/mediaPicker';
 import { useAuthStore } from '../../store/authStore';
 import { PUNJAB_HUBS } from '../../constants';
-import { AppButton, AppCard, AppInput, SkillChip, StatusBadge } from '../../components';
+import {
+  AppButton,
+  AppCard,
+  AppInput,
+  CustomModal,
+  SkillChip,
+  StatusBadge,
+} from '../../components';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../utils/haptics';
 
 const CATEGORY_OPTIONS = [
@@ -58,6 +65,7 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
 
   const cand = profile?.candidateProfile || {};
   const [avatarUri, setAvatarUri] = useState(profile?.avatar_url || '');
+  const [pendingMediaSource, setPendingMediaSource] = useState(null);
   const [statusNote, setStatusNote] = useState({ type: '', text: '' });
 
   const { data: skillsCatalog = [] } = useQuery({
@@ -156,7 +164,9 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
       <AppCard>
         <View style={styles.avatarRow}>
           <Pressable
-            onPress={handlePickAvatar}
+            onPress={() => setPendingMediaSource('library')}
+            accessibilityRole="button"
+            accessibilityLabel="Choose profile photo"
             style={[
               styles.avatarBox,
               { backgroundColor: colors.primarySoft, borderRadius: radii.pill },
@@ -189,14 +199,22 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
                 title="Gallery"
                 size="sm"
                 variant="outline"
-                onPress={() => handlePickAvatar('library')}
+                onPress={() => setPendingMediaSource('library')}
               />
               <AppButton
                 title="Camera"
                 size="sm"
                 variant="outline"
-                onPress={() => handlePickAvatar('camera')}
+                onPress={() => setPendingMediaSource('camera')}
               />
+              {isLocalUnsavedAvatar ? (
+                <AppButton
+                  title="Discard Preview"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setAvatarUri(profile?.avatar_url || '')}
+                />
+              ) : null}
               {statusNote.canOpenSettings ? (
                 <AppButton
                   title="Open Settings"
@@ -500,6 +518,25 @@ export function CandidateProfileForm({ mode = 'edit', onSaved }) {
         loading={saveMutation.isPending}
         fullWidth
         size="lg"
+      />
+
+      <CustomModal
+        visible={Boolean(pendingMediaSource)}
+        title={
+          pendingMediaSource === 'camera'
+            ? 'Camera Access for Profile Photo'
+            : 'Photo Library Access'
+        }
+        description="GeoCareer AR uses your camera or gallery strictly to preview a profile image locally. Your photo is only persisted when you tap Save."
+        icon="camera-outline"
+        confirmLabel="Continue"
+        cancelLabel="Cancel"
+        onConfirm={async () => {
+          const src = pendingMediaSource;
+          setPendingMediaSource(null);
+          await handlePickAvatar(src);
+        }}
+        onClose={() => setPendingMediaSource(null)}
       />
     </ScrollView>
   );

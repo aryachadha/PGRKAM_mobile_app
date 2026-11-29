@@ -107,4 +107,22 @@ describe('Phase 6 Employer & Real-Time Chat Screens', () => {
       expect(getByText('Delivered')).toBeTruthy();
     });
   });
+
+  it('shows ErrorState retry when ChatScreen initial load fails', async () => {
+    jest
+      .spyOn(chatService, 'fetchMessagesThread')
+      .mockRejectedValueOnce(new Error('Thread timeout'))
+      .mockResolvedValueOnce([]);
+
+    const { getByText, getByPlaceholderText } = await renderScreen(<ChatScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Conversation unavailable')).toBeTruthy();
+    });
+
+    await fireEvent.press(getByText('Try Again'));
+    await waitFor(() => {
+      expect(getByPlaceholderText('Write a message...')).toBeTruthy();
+    });
+  });
 });

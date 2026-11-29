@@ -24,7 +24,7 @@ import {
 } from '../../services/chatService';
 import { formatShortDate } from '../../utils/formatters';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../utils/haptics';
-import { AppHeader, LoadingState, StatusBadge } from '../../components';
+import { AppHeader, ErrorState, LoadingState, StatusBadge } from '../../components';
 
 /**
  * Real-Time Candidate <-> Employer Messaging Screen (Rubric Criterion 4):
@@ -49,6 +49,7 @@ export function ChatScreen() {
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [draft, setDraft] = useState('');
 
   useEffect(() => {
@@ -56,11 +57,32 @@ export function ChatScreen() {
     return () => setActiveScreen(null, null);
   }, [peerId, setActiveScreen]);
 
+  const loadThread = React.useCallback(() => {
+    setLoading(true);
+    setLoadError('');
+    return fetchMessagesThread({ currentUserId, peerId, jobId })
+      .then((rows) => {
+        setMessages(rows);
+      })
+      .catch((err) => {
+        setLoadError(err?.message || 'Unable to load conversation.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [currentUserId, jobId, peerId]);
+
   useEffect(() => {
     let active = true;
     fetchMessagesThread({ currentUserId, peerId, jobId })
       .then((rows) => {
-        if (active) setMessages(rows);
+        if (active) {
+          setMessages(rows);
+          setLoadError('');
+        }
+      })
+      .catch((err) => {
+        if (active) setLoadError(err?.message || 'Unable to load conversation.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -158,6 +180,10 @@ export function ChatScreen() {
     return <LoadingState message="Opening conversation..." />;
   }
 
+  if (loadError && messages.length === 0) {
+    return <ErrorState title="Conversation unavailable" message={loadError} onRetry={loadThread} />;
+  }
+
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: colors.background }]}
@@ -167,7 +193,7 @@ export function ChatScreen() {
       <AppHeader
         title={peerName}
         subtitle={isSupabaseConfigured ? 'Realtime WebSocket Chat' : 'Local Thread Preview'}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack?.() ? router.back() : router.replace('/'))}
         rightAction={
           <StatusBadge
             label={isSupabaseConfigured ? 'Live Push' : 'Offline Ready'}

@@ -13,6 +13,8 @@ import {
   AppHeader,
   CustomModal,
   EmptyState,
+  ErrorState,
+  LoadingState,
   LocationBadge,
   SkillChip,
   StatusBadge,
@@ -41,6 +43,20 @@ export function EmployerJobsScreen() {
   const handleSave = async (values, existingId) => {
     await saveJobMutation.mutateAsync({ payload: values, existingJobId: existingId });
   };
+
+  if (jobsQuery.isLoading && jobs.length === 0) {
+    return <LoadingState message="Loading employer job listings..." />;
+  }
+
+  if (jobsQuery.isError && jobs.length === 0) {
+    return (
+      <ErrorState
+        title="Unable to load job listings"
+        message={jobsQuery.error?.message || 'Check your connection and retry.'}
+        onRetry={() => jobsQuery.refetch()}
+      />
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>

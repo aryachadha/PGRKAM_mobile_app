@@ -10,7 +10,7 @@ import { triggerSelectionHaptic } from '../utils/haptics';
  * Role-aware custom bottom navigation bar for Expo Router <Tabs />.
  * Supports highlighted signature AR tab and subtle gradient active indicator.
  */
-export function BottomNavigation({ state, descriptors, navigation }) {
+export function BottomNavigation({ state, descriptors, navigation, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
   const { colors, fonts, shadows } = useTheme();
 
@@ -30,7 +30,9 @@ export function BottomNavigation({ state, descriptors, navigation }) {
     >
       <View style={styles.row}>
         {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
+          const descriptor = descriptors?.[route.key];
+          if (!descriptor) return null;
+          const { options = {} } = descriptor;
           if (options.href === null) return null;
 
           const label =
@@ -47,13 +49,23 @@ export function BottomNavigation({ state, descriptors, navigation }) {
 
           const onPress = () => {
             triggerSelectionHaptic();
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+            const eventSource = emitter || navigation;
+            const event = eventSource?.emit
+              ? eventSource.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                })
+              : { defaultPrevented: false };
+
+            if (!isFocused && !event?.defaultPrevented) {
+              if (typeof navigateToTab === 'function') {
+                navigateToTab(route.key);
+              } else if (navigation?.navigate) {
+                navigation.navigate(route.name, route.params);
+              } else if (descriptor.navigation?.navigate) {
+                descriptor.navigation.navigate(route.name, route.params);
+              }
             }
           };
 

@@ -1,13 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { useOnboardingStore } from '../store/onboardingStore';
+import { useThemeStore } from '../store/themeStore';
+import { useLocationStore } from '../store/locationStore';
+import { useNotificationStore } from '../store/notificationStore';
+import { useFilterStore } from '../store/filterStore';
 import { useAuthStore } from '../store/authStore';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import { getHomeRouteForRole } from '../navigation/routes';
 import { LoadingState } from '../components';
 
+function areAllStoresHydrated() {
+  return [
+    useOnboardingStore,
+    useThemeStore,
+    useLocationStore,
+    useNotificationStore,
+    useFilterStore,
+  ].every((store) => store.persist?.hasHydrated?.() ?? true);
+}
+
 /**
- * Entry router: restores persisted onboarding & SecureStore Supabase session,
+ * Entry router: waits for all persisted AsyncStorage Zustand stores + SecureStore auth session,
  * then directs the user to onboarding, login, role onboarding, or their workspace.
  */
 export default function IndexRoute() {
@@ -17,13 +31,26 @@ export default function IndexRoute() {
   const profile = useAuthStore((state) => state.profile);
   const isAuthInitialized = useAuthStore((state) => state.isInitialized);
 
-  const [hydrated, setHydrated] = useState(useOnboardingStore.persist?.hasHydrated?.() ?? true);
+  const [hydrated, setHydrated] = useState(areAllStoresHydrated);
 
   useEffect(() => {
-    const unsub = useOnboardingStore.persist?.onFinishHydration?.(() => {
-      setHydrated(true);
-    });
-    return () => unsub?.();
+    const stores = [
+      useOnboardingStore,
+      useThemeStore,
+      useLocationStore,
+      useNotificationStore,
+      useFilterStore,
+    ];
+    const unsubs = stores.map((store) =>
+      store.persist?.onFinishHydration?.(() => {
+        if (areAllStoresHydrated()) {
+          setHydrated(true);
+        }
+      })
+    );
+    return () => {
+      unsubs.forEach((u) => u?.());
+    };
   }, []);
 
   if (!hydrated || !isAuthInitialized) {

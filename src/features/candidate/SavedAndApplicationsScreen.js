@@ -15,7 +15,9 @@ import {
   AppHeader,
   CustomModal,
   EmptyState,
+  ErrorState,
   JobCard,
+  LoadingState,
   SkillChip,
   StatusBadge,
 } from '../../components';
@@ -78,6 +80,30 @@ export function SavedAndApplicationsScreen() {
       : activeTab === 'applications'
         ? applications
         : recentlyViewed;
+
+  const isLoading =
+    (oppQuery.isLoading || savedQuery.isLoading || appsQuery.isLoading) && activeData.length === 0;
+  const isError =
+    (oppQuery.isError || savedQuery.isError || appsQuery.isError) && activeData.length === 0;
+
+  if (isLoading) {
+    return <LoadingState message="Loading saved jobs & applications..." />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        title="Unable to load saved items"
+        message="Check your connection and retry loading saved opportunities and applications."
+        onRetry={() => {
+          oppQuery.refetch();
+          savedQuery.refetch();
+          appsQuery.refetch();
+          recentQuery.refetch();
+        }}
+      />
+    );
+  }
 
   const renderEmpty = () => {
     if (activeTab === 'saved') {
@@ -221,6 +247,13 @@ export function SavedAndApplicationsScreen() {
         keyExtractor={(item) => (activeTab === 'applications' ? item.job_id : item.id)}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        onRefresh={() => {
+          oppQuery.refetch();
+          savedQuery.refetch();
+          appsQuery.refetch();
+          recentQuery.refetch();
+        }}
+        refreshing={oppQuery.isRefetching || savedQuery.isRefetching || appsQuery.isRefetching}
         ListEmptyComponent={renderEmpty}
         renderItem={renderItem}
       />

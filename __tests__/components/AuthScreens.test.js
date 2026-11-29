@@ -3,11 +3,13 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../src/theme';
 import {
+  CandidateProfileForm,
   ForgotPasswordScreen,
   LoginScreen,
   RegisterScreen,
   VerifyEmailScreen,
 } from '../../src/features/auth';
+import * as mediaPicker from '../../src/utils/mediaPicker';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
@@ -77,5 +79,30 @@ describe('Phase 2 Auth Screens', () => {
     const { getByText: getVerifyText } = await renderScreen(<VerifyEmailScreen />);
     expect(getVerifyText('Verify Your Email Address')).toBeTruthy();
     expect(getVerifyText('Resend Verification Email')).toBeTruthy();
+  });
+
+  it('shows camera/gallery rationale modal, local preview badge, and discard action on CandidateProfileForm', async () => {
+    const pickSpy = jest.spyOn(mediaPicker, 'pickProfileImage').mockResolvedValue({
+      uri: 'file:///tmp/avatar-preview.jpg',
+      error: null,
+      canOpenSettings: false,
+    });
+
+    const { getByText, queryByText } = await renderScreen(<CandidateProfileForm mode="edit" />);
+
+    await fireEvent.press(getByText('Camera'));
+    expect(getByText('Camera Access for Profile Photo')).toBeTruthy();
+
+    await fireEvent.press(getByText('Continue'));
+
+    await waitFor(() => {
+      expect(pickSpy).toHaveBeenCalledWith('camera');
+      expect(getByText('Local Preview (Unsaved)')).toBeTruthy();
+      expect(getByText('Discard Preview')).toBeTruthy();
+    });
+
+    await fireEvent.press(getByText('Discard Preview'));
+    expect(queryByText('Local Preview (Unsaved)')).toBeNull();
+    pickSpy.mockRestore();
   });
 });

@@ -11,6 +11,7 @@ import {
   AppCard,
   AppHeader,
   EmptyState,
+  ErrorState,
   LoadingState,
   StatusBadge,
 } from '../../components';
@@ -60,6 +61,19 @@ export function EmployerDashboardScreen() {
 
   if (jobsQuery.isLoading && jobs.length === 0) {
     return <LoadingState message="Loading employer dashboard..." />;
+  }
+
+  if ((jobsQuery.isError || appsQuery.isError) && jobs.length === 0 && applications.length === 0) {
+    return (
+      <ErrorState
+        title="Unable to load employer dashboard"
+        message={jobsQuery.error?.message || appsQuery.error?.message || 'Please retry.'}
+        onRetry={() => {
+          jobsQuery.refetch();
+          appsQuery.refetch();
+        }}
+      />
+    );
   }
 
   const renderHeader = () => (
