@@ -11,7 +11,7 @@ import { triggerLightHaptic } from '../utils/haptics';
 /**
  * Rich opportunity card for jobs, gigs, skill programs, and foreign counselling.
  */
-export function JobCard({
+export const JobCard = React.memo(function JobCard({
   title,
   company,
   salary,
@@ -132,7 +132,7 @@ export function JobCard({
       )}
     </AppCard>
   );
-}
+});
 
 const styles = StyleSheet.create({
   topRow: {

@@ -41,4 +41,23 @@ npm run lint
 
 # Formatting check
 npm run format:check
+
+# Android Expo production bundle verification
+npx expo export --platform android --output-dir /tmp/geocareer-bundle
+```
+
+## 5. Optional Auxiliary Services (ML + Gateway)
+
+```bash
+# Python FastAPI + Scikit-learn ML Service
+cd ml-service
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pytest -v
+uvicorn app.main:app --reload --port 8000
+
+# Node.js Backend Gateway
+cd backend
+npm test
+npm start
 ```

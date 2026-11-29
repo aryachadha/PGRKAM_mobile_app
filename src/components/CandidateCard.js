@@ -10,7 +10,7 @@ import { LocationBadge } from './LocationBadge';
 /**
  * Privacy-safe candidate discovery card for employers.
  */
-export function CandidateCard({
+export const CandidateCard = React.memo(function CandidateCard({
   displayName,
   headline,
   experience,
@@ -77,7 +77,7 @@ export function CandidateCard({
       ) : null}
     </AppCard>
   );
-}
+});
 
 const styles = StyleSheet.create({
   headerRow: {
