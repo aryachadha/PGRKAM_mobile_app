@@ -1,5 +1,16 @@
-# GeoCareer AR – Backend Service (Node.js / Express)
+# GeoCareer AR – Auxiliary Backend Gateway (Node.js)
 
-This directory is reserved for auxiliary backend orchestration (webhooks, push notification dispatch, and ML gateway endpoints) introduced in Phases 6–8.
+Lightweight Node.js orchestration service complementing Supabase (which remains primary for Auth, PostgreSQL, Storage, RLS, and Realtime).
 
-Supabase serves as the primary backend for Auth, PostgreSQL, Storage, Realtime, and Row Level Security.
+## Endpoints (`/api/v1`)
+- `GET /api/v1/health` — Gateway health & ML upstream configuration status
+- `POST /api/v1/recommendations/proxy` — Forwards ranking requests to `ML_SERVICE_URL` (`ml-service`) with automatic deterministic baseline fallback
+- `POST /api/v1/notifications/dispatch` — Validates & queues push dispatch metadata
+
+## Commands
+
+```bash
+cd backend
+npm start
+npm test
+```

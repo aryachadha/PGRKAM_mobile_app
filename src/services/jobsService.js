@@ -1,7 +1,9 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { DEMO_OPPORTUNITIES } from '../constants/demoCatalog';
 import { cacheOpportunitiesLocally, getCachedOpportunitiesLocally } from '../database/sqliteClient';
-import { calculateHaversineKm, scoreOpportunityForCandidate } from '../utils/geo';
+import { calculateHaversineKm } from '../utils/geo';
+import { computePersonalizedRecommendation } from './recommendationService';
+import { rankOpportunitiesWithMlFallback } from './mlService';
 
 function normalizeJobRow(row) {
   const skills = (row.job_skills || []).map((js) => js.skills?.name).filter(Boolean);
@@ -100,10 +102,20 @@ function normalizeCounsellingProgram(row) {
   };
 }
 
-export function enrichOpportunities(items, { latitude, longitude, candidateProfile }) {
+export function enrichOpportunities(
+  items,
+  { latitude, longitude, candidateProfile, preferredCategories, weights, affinity }
+) {
   return items.map((item) => {
     const distanceKm = calculateHaversineKm(latitude, longitude, item.latitude, item.longitude);
-    const match = scoreOpportunityForCandidate(item, candidateProfile, distanceKm);
+    const match = computePersonalizedRecommendation({
+      job: item,
+      candidateProfile,
+      distanceKm,
+      preferredCategories,
+      weights,
+      affinity,
+    });
     return {
       ...item,
       distanceKm,
@@ -111,6 +123,9 @@ export function enrichOpportunities(items, { latitude, longitude, candidateProfi
       matchedSkills: match.matchedSkills,
       missingSkills: match.missingSkills,
       matchReasons: match.reasons,
+      locationRelevance: match.locationRelevance,
+      factorBreakdown: match.factorBreakdown,
+      modelVersion: match.modelVersion,
     };
   });
 }
@@ -121,6 +136,9 @@ export async function fetchOpportunities({
   radiusKm = null,
   category = 'all',
   candidateProfile,
+  preferredCategories,
+  weights,
+  affinity,
 } = {}) {
   let rawItems = [];
   let source = 'demo';
@@ -215,13 +233,29 @@ export async function fetchOpportunities({
     await cacheOpportunitiesLocally(rawItems);
   }
 
-  const enriched = enrichOpportunities(rawItems, {
+  const enrichedWithDistance = enrichOpportunities(rawItems, {
     latitude: latitude ?? 30.7333,
     longitude: longitude ?? 76.7794,
     candidateProfile,
+    preferredCategories,
+    weights,
+    affinity,
   });
 
-  return { items: enriched, source };
+  const ranked = await rankOpportunitiesWithMlFallback({
+    opportunities: enrichedWithDistance,
+    candidateProfile,
+    preferredCategories,
+    weights,
+    affinity,
+  });
+
+  return {
+    items: ranked.items,
+    source,
+    modelSource: ranked.modelSource,
+    modelVersion: ranked.modelVersion,
+  };
 }
 
 export async function fetchOpportunityById(id, coordsAndProfile = {}) {

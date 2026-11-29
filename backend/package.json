@@ -1,0 +1,10 @@
+{
+  "name": "geocareer-backend-gateway",
+  "version": "1.0.0",
+  "description": "Auxiliary Node.js orchestration gateway for ML recommendation proxy and push notification dispatch.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}
