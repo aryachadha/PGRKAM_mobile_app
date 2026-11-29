@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -70,6 +71,21 @@ export function CandidateHomeScreen() {
   const [searchText, setSearchText] = useState('');
   const [locSheetOpen, setLocSheetOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [lastOpenedJob, setLastOpenedJob] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('geocareer-last-opened-job')
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.id && parsed?.title) setLastOpenedJob(parsed);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const oppQuery = useOpportunitiesQuery();
   const savedQuery = useSavedJobsQuery();
@@ -255,6 +271,26 @@ export function CandidateHomeScreen() {
           </View>
         </LinearGradient>
 
+        {lastOpenedJob ? (
+          <AppCard padding={12} onPress={() => openJobDetails(lastOpenedJob.id)}>
+            <View style={styles.resumeRow}>
+              <Ionicons name="time-outline" size={18} color={colors.primary} />
+              <View style={styles.resumeCopy}>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  RESUME LAST VIEWED
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[typography.bodyMedium, { color: colors.textPrimary }]}
+                >
+                  {lastOpenedJob.title} • {lastOpenedJob.company}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+            </View>
+          </AppCard>
+        ) : null}
+
         {source !== 'supabase' ? (
           <AppCard padding={12}>
             <Text style={[typography.caption, { color: colors.textSecondary }]}>
@@ -405,6 +441,8 @@ const styles = StyleSheet.create({
   statItem: { flex: 1 },
   statNum: { color: '#FFFFFF' },
   statLabel: { color: 'rgba(255,255,255,0.85)' },
+  resumeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  resumeCopy: { flex: 1, gap: 2 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const LOCAL_DB_NAME = 'geocareer_ar_cache.db';
+const FALLBACK_STORAGE_KEY = 'geocareer-sqlite-fallback-v1';
 
 export const PLANNED_LOCAL_TABLES = [
   'cached_opportunities',
@@ -10,14 +12,57 @@ export const PLANNED_LOCAL_TABLES = [
 ];
 
 let dbPromise = null;
+let fallbackHydrated = false;
 
-// In-memory fallback for environments where expo-sqlite native module is unavailable (e.g., web/Jest)
+// AsyncStorage-backed fallback for environments where expo-sqlite native module is unavailable
 const memoryStore = {
   opportunities: new Map(),
   savedIds: new Set(),
   recentlyViewed: [],
   applications: new Map(),
 };
+
+async function ensureFallbackHydrated() {
+  if (fallbackHydrated) return;
+  fallbackHydrated = true;
+  try {
+    const raw = await AsyncStorage.getItem(FALLBACK_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed.opportunities)) {
+      parsed.opportunities.forEach(
+        (item) => item?.id && memoryStore.opportunities.set(item.id, item)
+      );
+    }
+    if (Array.isArray(parsed.savedIds)) {
+      parsed.savedIds.forEach((id) => memoryStore.savedIds.add(id));
+    }
+    if (Array.isArray(parsed.recentlyViewed)) {
+      memoryStore.recentlyViewed = parsed.recentlyViewed;
+    }
+    if (Array.isArray(parsed.applications)) {
+      parsed.applications.forEach(
+        (app) => app?.job_id && memoryStore.applications.set(app.job_id, app)
+      );
+    }
+  } catch {
+    // Keep clean store on malformed snapshot
+  }
+}
+
+async function persistFallbackSnapshot() {
+  try {
+    const snapshot = {
+      opportunities: Array.from(memoryStore.opportunities.values()),
+      savedIds: Array.from(memoryStore.savedIds),
+      recentlyViewed: memoryStore.recentlyViewed,
+      applications: Array.from(memoryStore.applications.values()),
+    };
+    await AsyncStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage write errors in restricted tests
+  }
+}
 
 async function getDatabase() {
   if (Platform.OS === 'web') return null;
@@ -59,11 +104,15 @@ async function getDatabase() {
 }
 
 export async function cacheOpportunitiesLocally(opportunities = []) {
+  await ensureFallbackHydrated();
   const now = Date.now();
   opportunities.forEach((item) => memoryStore.opportunities.set(item.id, item));
 
   const db = await getDatabase();
-  if (!db) return;
+  if (!db) {
+    await persistFallbackSnapshot();
+    return;
+  }
 
   for (const item of opportunities) {
     await db.runAsync(
@@ -74,6 +123,7 @@ export async function cacheOpportunitiesLocally(opportunities = []) {
 }
 
 export async function getCachedOpportunitiesLocally() {
+  await ensureFallbackHydrated();
   const db = await getDatabase();
   if (!db) {
     return Array.from(memoryStore.opportunities.values());
@@ -93,6 +143,7 @@ export async function getCachedOpportunitiesLocally() {
 }
 
 export async function setSavedJobLocally(jobId, isSaved) {
+  await ensureFallbackHydrated();
   if (isSaved) {
     memoryStore.savedIds.add(jobId);
   } else {
@@ -100,7 +151,10 @@ export async function setSavedJobLocally(jobId, isSaved) {
   }
 
   const db = await getDatabase();
-  if (!db) return;
+  if (!db) {
+    await persistFallbackSnapshot();
+    return;
+  }
 
   if (isSaved) {
     await db.runAsync('INSERT OR REPLACE INTO saved_jobs_local (job_id, saved_at) VALUES (?, ?)', [
@@ -113,6 +167,7 @@ export async function setSavedJobLocally(jobId, isSaved) {
 }
 
 export async function getSavedJobIdsLocally() {
+  await ensureFallbackHydrated();
   const db = await getDatabase();
   if (!db) {
     return Array.from(memoryStore.savedIds);
@@ -123,6 +178,7 @@ export async function getSavedJobIdsLocally() {
 
 export async function recordRecentlyViewedLocally(job) {
   if (!job?.id) return;
+  await ensureFallbackHydrated();
   const now = Date.now();
   memoryStore.recentlyViewed = [
     { ...job, viewedAt: now },
@@ -130,7 +186,10 @@ export async function recordRecentlyViewedLocally(job) {
   ].slice(0, 15);
 
   const db = await getDatabase();
-  if (!db) return;
+  if (!db) {
+    await persistFallbackSnapshot();
+    return;
+  }
 
   await db.runAsync(
     'INSERT OR REPLACE INTO recently_viewed_jobs (job_id, payload, viewed_at) VALUES (?, ?, ?)',
@@ -139,6 +198,7 @@ export async function recordRecentlyViewedLocally(job) {
 }
 
 export async function getRecentlyViewedLocally() {
+  await ensureFallbackHydrated();
   const db = await getDatabase();
   if (!db) {
     return memoryStore.recentlyViewed;
@@ -159,11 +219,15 @@ export async function getRecentlyViewedLocally() {
 
 export async function saveLocalApplication(application) {
   if (!application?.job_id) return;
+  await ensureFallbackHydrated();
   const now = Date.now();
   memoryStore.applications.set(application.job_id, application);
 
   const db = await getDatabase();
-  if (!db) return;
+  if (!db) {
+    await persistFallbackSnapshot();
+    return;
+  }
 
   await db.runAsync(
     'INSERT OR REPLACE INTO applications_local (job_id, payload, applied_at) VALUES (?, ?, ?)',
@@ -172,6 +236,7 @@ export async function saveLocalApplication(application) {
 }
 
 export async function getLocalApplications() {
+  await ensureFallbackHydrated();
   const db = await getDatabase();
   if (!db) {
     return Array.from(memoryStore.applications.values());
@@ -191,8 +256,10 @@ export async function getLocalApplications() {
 }
 
 export function resetLocalMemoryCacheForTests() {
+  fallbackHydrated = true;
   memoryStore.opportunities.clear();
   memoryStore.savedIds.clear();
   memoryStore.recentlyViewed = [];
   memoryStore.applications.clear();
+  AsyncStorage.removeItem(FALLBACK_STORAGE_KEY).catch(() => {});
 }

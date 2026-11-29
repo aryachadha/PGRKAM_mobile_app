@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
@@ -83,6 +92,15 @@ export function JobDetailsScreen() {
     if (job?.id && recordedIdRef.current !== job.id) {
       recordedIdRef.current = job.id;
       recordViewMutation.mutate(job);
+      AsyncStorage.setItem(
+        'geocareer-last-opened-job',
+        JSON.stringify({
+          id: job.id,
+          title: job.title,
+          company: job.company,
+          city: job.city,
+        })
+      ).catch(() => {});
     }
   }, [job, recordViewMutation]);
 
@@ -142,6 +160,42 @@ export function JobDetailsScreen() {
     }
   };
 
+  const handleShareOpportunity = async () => {
+    if (!job) return;
+    try {
+      await Share.share({
+        title: job.title,
+        message: `${job.title} at ${job.company} (${job.city}) — ${formatSalaryRange(
+          job.salary_min,
+          job.salary_max,
+          job.salary_period
+        )}. Discovered via GeoCareer AR (PGRKAM).`,
+      });
+    } catch {
+      // User dismissed share sheet cleanly
+    }
+  };
+
+  const handleOpenDirections = async () => {
+    if (typeof job?.latitude !== 'number' || typeof job?.longitude !== 'number') return;
+    const label = encodeURIComponent(job.location_name || job.title || 'Opportunity');
+    const url = Platform.select({
+      ios: `http://maps.apple.com/?ll=${job.latitude},${job.longitude}&q=${label}`,
+      android: `geo:${job.latitude},${job.longitude}?q=${job.latitude},${job.longitude}(${label})`,
+      default: `https://maps.google.com/?q=${job.latitude},${job.longitude}`,
+    });
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        await Linking.openURL(`https://maps.google.com/?q=${job.latitude},${job.longitude}`);
+      }
+    } catch {
+      Alert.alert('Maps unavailable', 'Could not launch external maps application.');
+    }
+  };
+
   if (detailQuery.isLoading) {
     return <LoadingState message="Loading opportunity details..." />;
   }
@@ -149,7 +203,12 @@ export function JobDetailsScreen() {
   if (detailQuery.isError) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        <AppHeader title="Opportunity" onBack={() => router.back()} />
+        <AppHeader
+          title="Opportunity"
+          onBack={() =>
+            router.canGoBack?.() ? router.back() : router.replace('/(candidate)/home')
+          }
+        />
         <View style={styles.centerPad}>
           <ErrorState onRetry={() => detailQuery.refetch()} />
         </View>
@@ -160,7 +219,12 @@ export function JobDetailsScreen() {
   if (!job) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        <AppHeader title="Opportunity" onBack={() => router.back()} />
+        <AppHeader
+          title="Opportunity"
+          onBack={() =>
+            router.canGoBack?.() ? router.back() : router.replace('/(candidate)/home')
+          }
+        />
         <View style={styles.centerPad}>
           <EmptyState
             title="Opportunity not found"
@@ -178,27 +242,43 @@ export function JobDetailsScreen() {
       <AppHeader
         title="Opportunity Details"
         subtitle={job.company}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack?.() ? router.back() : router.replace('/(candidate)/home'))}
         showThemeToggle
         rightAction={
-          <Pressable
-            onPress={() => toggleSaveMutation.mutate({ jobId: job.id, isSaved })}
-            style={[
-              styles.saveIconBtn,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: radii.md,
-              },
-            ]}
-            accessibilityLabel={isSaved ? 'Remove bookmark' : 'Bookmark opportunity'}
-          >
-            <Ionicons
-              name={isSaved ? 'bookmark' : 'bookmark-outline'}
-              size={20}
-              color={isSaved ? colors.primary : colors.textPrimary}
-            />
-          </Pressable>
+          <View style={styles.headerActionGroup}>
+            <Pressable
+              onPress={handleShareOpportunity}
+              style={[
+                styles.saveIconBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: radii.md,
+                },
+              ]}
+              accessibilityLabel="Share opportunity"
+            >
+              <Ionicons name="share-social-outline" size={20} color={colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={() => toggleSaveMutation.mutate({ jobId: job.id, isSaved })}
+              style={[
+                styles.saveIconBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: radii.md,
+                },
+              ]}
+              accessibilityLabel={isSaved ? 'Remove bookmark' : 'Bookmark opportunity'}
+            >
+              <Ionicons
+                name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                size={20}
+                color={isSaved ? colors.primary : colors.textPrimary}
+              />
+            </Pressable>
+          </View>
         }
       />
 
@@ -397,6 +477,16 @@ export function JobDetailsScreen() {
               {job.location_name} ({job.latitude?.toFixed(4)}, {job.longitude?.toFixed(4)})
             </Text>
           </View>
+          {typeof job.latitude === 'number' && typeof job.longitude === 'number' ? (
+            <AppButton
+              title="Open Directions in Maps"
+              size="sm"
+              variant="outline"
+              onPress={handleOpenDirections}
+              leftIcon={<Ionicons name="navigate-outline" size={16} color={colors.primary} />}
+              style={styles.directionsBtn}
+            />
+          ) : null}
         </AppCard>
       </ScrollView>
 
@@ -483,6 +573,7 @@ export function JobDetailsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   centerPad: { flex: 1, justifyContent: 'center', padding: 20 },
+  headerActionGroup: { flexDirection: 'row', gap: 8 },
   saveIconBtn: {
     width: 40,
     height: 40,
@@ -537,6 +628,9 @@ const styles = StyleSheet.create({
   locCoords: {
     paddingHorizontal: 12,
     paddingBottom: 10,
+  },
+  directionsBtn: {
+    marginTop: 10,
   },
   stickyFooter: {
     position: 'absolute',

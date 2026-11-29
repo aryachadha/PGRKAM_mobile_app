@@ -27,11 +27,24 @@ export function searchPunjabCities(query = '') {
  * Does not poll continuously in background.
  */
 export async function requestAndFetchCurrentLocation() {
+  if (typeof Location.hasServicesEnabledAsync === 'function') {
+    const servicesEnabled = await Location.hasServicesEnabledAsync().catch(() => true);
+    if (!servicesEnabled) {
+      return {
+        granted: false,
+        status: 'services_disabled',
+        error:
+          'Device GPS location services are turned off. Enable Location Services or pick a Punjab hub manually.',
+      };
+    }
+  }
+
   const permission = await Location.requestForegroundPermissionsAsync();
   if (permission.status !== 'granted') {
     return {
       granted: false,
       status: permission.status || 'denied',
+      canOpenSettings: permission.canAskAgain === false,
       error: 'Location permission was denied. You can still select any Punjab city manually.',
     };
   }

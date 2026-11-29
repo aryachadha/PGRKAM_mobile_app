@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { enqueueOfflineSyncAction } from './syncQueueService';
 import {
   getLocalApplications,
   getRecentlyViewedLocally,
@@ -41,21 +42,29 @@ export async function toggleSaveJob(candidateId, jobId, currentlySaved) {
   await setSavedJobLocally(jobId, nextSaved);
 
   if (isSupabaseConfigured && supabase && candidateId && isUuid(jobId)) {
-    if (nextSaved) {
-      await supabase.from('saved_jobs').upsert({ candidate_id: candidateId, job_id: jobId });
-    } else {
-      await supabase
-        .from('saved_jobs')
-        .delete()
-        .eq('candidate_id', candidateId)
-        .eq('job_id', jobId);
-    }
+    try {
+      if (nextSaved) {
+        await supabase.from('saved_jobs').upsert({ candidate_id: candidateId, job_id: jobId });
+      } else {
+        await supabase
+          .from('saved_jobs')
+          .delete()
+          .eq('candidate_id', candidateId)
+          .eq('job_id', jobId);
+      }
 
-    await supabase.from('user_activity').insert({
-      user_id: candidateId,
-      job_id: jobId,
-      activity_type: nextSaved ? 'save' : 'unsave',
-    });
+      await supabase.from('user_activity').insert({
+        user_id: candidateId,
+        job_id: jobId,
+        activity_type: nextSaved ? 'save' : 'unsave',
+      });
+    } catch {
+      await enqueueOfflineSyncAction({
+        type: 'toggle_save',
+        dedupeKey: `toggle_save:${candidateId}:${jobId}`,
+        payload: { candidateId, jobId, nextSaved },
+      });
+    }
   }
 
   return nextSaved;

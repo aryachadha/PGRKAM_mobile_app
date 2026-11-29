@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 /**
- * Trim and normalize user-entered strings before persistence.
+ * Trim and normalize user-entered strings before persistence,
+ * stripping ASCII control characters and angle-bracket HTML markup.
  */
 export function sanitizeText(value) {
   if (typeof value !== 'string') return '';
-  return value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  return value.replace(/[\u0000-\u001F\u007F<>]/g, '').trim();
 }
 
 const optionalUrlSchema = z

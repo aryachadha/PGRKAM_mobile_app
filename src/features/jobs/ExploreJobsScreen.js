@@ -27,6 +27,7 @@ import {
 import { LocationSelectorSheet } from '../maps/LocationSelectorSheet';
 import { OpportunityMapView } from '../maps/OpportunityMapView';
 import { useLocationStore } from '../../store/locationStore';
+import { useFilterStore } from '../../store/filterStore';
 import {
   useActiveCoordinates,
   useOpportunitiesQuery,
@@ -80,16 +81,29 @@ export function ExploreJobsScreen() {
   const { latitude, longitude, cityLabel, mode, searchRadiusKm } = useActiveCoordinates();
   const setSearchRadiusKm = useLocationStore((state) => state.setSearchRadiusKm);
 
+  const storedCategory = useFilterStore((state) => state.category);
+  const storedSortBy = useFilterStore((state) => state.sortBy);
+  const minSalary = useFilterStore((state) => state.minSalary);
+  const maxExperience = useFilterStore((state) => state.maxExperience);
+  const employmentType = useFilterStore((state) => state.employmentType);
+  const education = useFilterStore((state) => state.education);
+  const viewMode = useFilterStore((state) => state.viewMode);
+  const setFilterField = useFilterStore((state) => state.setFilterField);
+  const resetStoredFilters = useFilterStore((state) => state.resetFilters);
+
   const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
-  const [category, setCategory] = useState(typeof params.cat === 'string' ? params.cat : 'all');
-  const [sortBy, setSortBy] = useState(typeof params.sort === 'string' ? params.sort : 'relevance');
-  const [minSalary, setMinSalary] = useState(null);
-  const [maxExperience, setMaxExperience] = useState(null);
-  const [employmentType, setEmploymentType] = useState('all');
-  const [education, setEducation] = useState('all');
+  const category = typeof params.cat === 'string' ? params.cat : storedCategory;
+  const sortBy = typeof params.sort === 'string' ? params.sort : storedSortBy;
+  const setCategory = (val) => setFilterField('category', val);
+  const setSortBy = (val) => setFilterField('sortBy', val);
+  const setMinSalary = (val) => setFilterField('minSalary', val);
+  const setMaxExperience = (val) => setFilterField('maxExperience', val);
+  const setEmploymentType = (val) => setFilterField('employmentType', val);
+  const setEducation = (val) => setFilterField('education', val);
+  const setViewMode = (val) => setFilterField('viewMode', val);
+
   const [sheetOpen, setSheetOpen] = useState(false);
   const [locSheetOpen, setLocSheetOpen] = useState(false);
-  const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
 
   const oppQuery = useOpportunitiesQuery();
   const savedQuery = useSavedJobsQuery();
@@ -125,13 +139,8 @@ export function ExploreJobsScreen() {
 
   const resetFilters = () => {
     setQuery('');
-    setCategory('all');
     setSearchRadiusKm(null);
-    setMinSalary(null);
-    setMaxExperience(null);
-    setEmploymentType('all');
-    setEducation('all');
-    setSortBy('relevance');
+    resetStoredFilters();
   };
 
   if (oppQuery.isLoading && allItems.length === 0) {

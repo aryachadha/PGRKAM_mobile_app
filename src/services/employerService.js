@@ -1,8 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { PUNJAB_HUBS } from '../constants';
 import { DEMO_OPPORTUNITIES } from '../constants/demoCatalog';
 import { calculateHaversineKm } from '../utils/geo';
 import { sanitizeText } from '../features/auth/schemas';
+
+const EMPLOYER_JOBS_STORAGE_KEY = 'geocareer-employer-jobs-v1';
+const EMPLOYER_APPS_STORAGE_KEY = 'geocareer-employer-apps-v1';
 
 /**
  * Privacy-safe demo candidates used ONLY when Supabase is unconfigured or offline.
@@ -67,9 +71,7 @@ export const DEMO_CANDIDATES = [
   },
 ];
 
-// Local session store for offline/demo employer job CRUD
-let localEmployerJobs = DEMO_OPPORTUNITIES.slice(0, 3).map((j) => ({ ...j, is_active: true }));
-let localEmployerApplications = [
+const INITIAL_EMPLOYER_APPLICATIONS = [
   {
     id: 'demo-app-1',
     job_id: 'demo-job-1',
@@ -97,6 +99,44 @@ let localEmployerApplications = [
     is_demo: true,
   },
 ];
+
+// AsyncStorage-persisted local store for offline/demo employer job CRUD
+let localEmployerJobs = DEMO_OPPORTUNITIES.slice(0, 3).map((j) => ({ ...j, is_active: true }));
+let localEmployerApplications = INITIAL_EMPLOYER_APPLICATIONS.map((a) => ({ ...a }));
+let employerLocalHydrated = false;
+
+async function ensureEmployerLocalHydrated() {
+  if (employerLocalHydrated) return;
+  employerLocalHydrated = true;
+  try {
+    const [jobsRaw, appsRaw] = await Promise.all([
+      AsyncStorage.getItem(EMPLOYER_JOBS_STORAGE_KEY),
+      AsyncStorage.getItem(EMPLOYER_APPS_STORAGE_KEY),
+    ]);
+    if (jobsRaw) {
+      const parsedJobs = JSON.parse(jobsRaw);
+      if (Array.isArray(parsedJobs)) localEmployerJobs = parsedJobs;
+    }
+    if (appsRaw) {
+      const parsedApps = JSON.parse(appsRaw);
+      if (Array.isArray(parsedApps)) localEmployerApplications = parsedApps;
+    }
+  } catch {
+    // Keep initial defaults if storage is empty or malformed
+  }
+}
+
+async function persistEmployerLocalState() {
+  await Promise.all([
+    AsyncStorage.setItem(EMPLOYER_JOBS_STORAGE_KEY, JSON.stringify(localEmployerJobs)).catch(
+      () => {}
+    ),
+    AsyncStorage.setItem(
+      EMPLOYER_APPS_STORAGE_KEY,
+      JSON.stringify(localEmployerApplications)
+    ).catch(() => {}),
+  ]);
+}
 
 function findCityCoords(cityName) {
   const match = PUNJAB_HUBS.find(
@@ -131,6 +171,7 @@ export function scoreCandidateForJob(candidate, job, requiredSkillsOverride = []
 }
 
 export async function fetchEmployerJobs(employerId) {
+  await ensureEmployerLocalHydrated();
   if (!isSupabaseConfigured || !supabase || !employerId) {
     return localEmployerJobs;
   }
@@ -173,6 +214,7 @@ export async function upsertEmployerJob(employerId, payload, existingJobId = nul
   };
 
   if (!isSupabaseConfigured || !supabase || !employerId) {
+    await ensureEmployerLocalHydrated();
     const id = existingJobId || `local-job-${Date.now()}`;
     const item = {
       id,
@@ -187,6 +229,7 @@ export async function upsertEmployerJob(employerId, payload, existingJobId = nul
     } else {
       localEmployerJobs = [item, ...localEmployerJobs];
     }
+    await persistEmployerLocalState();
     return item;
   }
 
@@ -231,9 +274,11 @@ export async function upsertEmployerJob(employerId, payload, existingJobId = nul
 
 export async function toggleEmployerJobActive(employerId, jobId, nextActive) {
   if (!isSupabaseConfigured || !supabase || !employerId) {
+    await ensureEmployerLocalHydrated();
     localEmployerJobs = localEmployerJobs.map((j) =>
       j.id === jobId ? { ...j, is_active: nextActive } : j
     );
+    await persistEmployerLocalState();
     return nextActive;
   }
 
@@ -248,7 +293,9 @@ export async function toggleEmployerJobActive(employerId, jobId, nextActive) {
 
 export async function deleteEmployerJob(employerId, jobId) {
   if (!isSupabaseConfigured || !supabase || !employerId) {
+    await ensureEmployerLocalHydrated();
     localEmployerJobs = localEmployerJobs.filter((j) => j.id !== jobId);
+    await persistEmployerLocalState();
     return true;
   }
   const { error } = await supabase
@@ -261,6 +308,7 @@ export async function deleteEmployerJob(employerId, jobId) {
 }
 
 export async function fetchEmployerApplications(employerId) {
+  await ensureEmployerLocalHydrated();
   if (!isSupabaseConfigured || !supabase || !employerId) {
     return localEmployerApplications;
   }
@@ -291,9 +339,11 @@ export async function fetchEmployerApplications(employerId) {
 
 export async function updateEmployerApplicationStatus(applicationId, status) {
   if (!isSupabaseConfigured || !supabase) {
+    await ensureEmployerLocalHydrated();
     localEmployerApplications = localEmployerApplications.map((a) =>
       a.id === applicationId ? { ...a, status } : a
     );
+    await persistEmployerLocalState();
     return status;
   }
 
@@ -367,5 +417,8 @@ export async function discoverNearbyCandidates({
 }
 
 export function resetEmployerDemoStateForTests() {
+  employerLocalHydrated = true;
   localEmployerJobs = DEMO_OPPORTUNITIES.slice(0, 3).map((j) => ({ ...j, is_active: true }));
+  localEmployerApplications = INITIAL_EMPLOYER_APPLICATIONS.map((a) => ({ ...a }));
+  AsyncStorage.multiRemove([EMPLOYER_JOBS_STORAGE_KEY, EMPLOYER_APPS_STORAGE_KEY]).catch(() => {});
 }

@@ -30,6 +30,7 @@ jest.mock('@expo/vector-icons', () => {
 });
 
 jest.mock('expo-location', () => ({
+  hasServicesEnabledAsync: jest.fn(async () => true),
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   getCurrentPositionAsync: jest.fn(async () => ({
     coords: { latitude: 30.7333, longitude: 76.7794 },

@@ -1,7 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { PUNJAB_HUBS } from '../constants';
 import { DEMO_OPPORTUNITIES } from '../constants/demoCatalog';
 import { sanitizeText } from '../features/auth/schemas';
+
+const ADMIN_EMPLOYERS_KEY = 'geocareer-admin-employers-v1';
+const ADMIN_LISTINGS_KEY = 'geocareer-admin-listings-v1';
+const ADMIN_AUDITS_KEY = 'geocareer-admin-audits-v1';
 
 const INITIAL_DEMO_EMPLOYERS = [
   {
@@ -96,6 +101,41 @@ const INITIAL_AUDIT_LOGS = [
 let localEmployers = INITIAL_DEMO_EMPLOYERS.map((e) => ({ ...e }));
 let localListings = INITIAL_DEMO_LISTINGS.map((l) => ({ ...l }));
 let localAuditLogs = INITIAL_AUDIT_LOGS.map((a) => ({ ...a }));
+let adminLocalHydrated = false;
+
+async function ensureAdminLocalHydrated() {
+  if (adminLocalHydrated) return;
+  adminLocalHydrated = true;
+  try {
+    const [empRaw, listRaw, auditRaw] = await Promise.all([
+      AsyncStorage.getItem(ADMIN_EMPLOYERS_KEY),
+      AsyncStorage.getItem(ADMIN_LISTINGS_KEY),
+      AsyncStorage.getItem(ADMIN_AUDITS_KEY),
+    ]);
+    if (empRaw) {
+      const parsed = JSON.parse(empRaw);
+      if (Array.isArray(parsed)) localEmployers = parsed;
+    }
+    if (listRaw) {
+      const parsed = JSON.parse(listRaw);
+      if (Array.isArray(parsed)) localListings = parsed;
+    }
+    if (auditRaw) {
+      const parsed = JSON.parse(auditRaw);
+      if (Array.isArray(parsed)) localAuditLogs = parsed;
+    }
+  } catch {
+    // Keep defaults when storage is absent or corrupted
+  }
+}
+
+async function persistAdminLocalState() {
+  await Promise.all([
+    AsyncStorage.setItem(ADMIN_EMPLOYERS_KEY, JSON.stringify(localEmployers)).catch(() => {}),
+    AsyncStorage.setItem(ADMIN_LISTINGS_KEY, JSON.stringify(localListings)).catch(() => {}),
+    AsyncStorage.setItem(ADMIN_AUDITS_KEY, JSON.stringify(localAuditLogs)).catch(() => {}),
+  ]);
+}
 
 function findCityCoords(cityName) {
   const found = PUNJAB_HUBS.find((h) =>
@@ -105,6 +145,7 @@ function findCityCoords(cityName) {
 }
 
 export async function fetchEmployerVerifications(statusFilter = 'all') {
+  await ensureAdminLocalHydrated();
   let rows = [];
   let source = 'demo';
 
@@ -176,6 +217,7 @@ export async function reviewEmployerVerification({
     }
   }
 
+  await ensureAdminLocalHydrated();
   localEmployers = localEmployers.map((emp) =>
     emp.id === employerId
       ? {
@@ -198,11 +240,13 @@ export async function reviewEmployerVerification({
     },
     ...localAuditLogs,
   ];
+  await persistAdminLocalState();
 
   return { ok: true, status, source: 'demo' };
 }
 
 export async function fetchModerationListings(categoryFilter = 'all') {
+  await ensureAdminLocalHydrated();
   let rows = [];
   let source = 'demo';
 
@@ -318,6 +362,7 @@ export async function toggleListingVisibility({
     }
   }
 
+  await ensureAdminLocalHydrated();
   localListings = localListings.map((item) =>
     item.id === id ? { ...item, is_active: nextActive, moderation_reason: cleanReason } : item
   );
@@ -333,6 +378,7 @@ export async function toggleListingVisibility({
     },
     ...localAuditLogs,
   ];
+  await persistAdminLocalState();
 
   return { ok: true, isActive: nextActive, source: 'demo' };
 }
@@ -407,6 +453,7 @@ export async function createMissionProgram(payload) {
     posted_at: new Date().toISOString(),
   };
 
+  await ensureAdminLocalHydrated();
   localListings = [created, ...localListings];
   localAuditLogs = [
     {
@@ -419,6 +466,7 @@ export async function createMissionProgram(payload) {
     },
     ...localAuditLogs,
   ];
+  await persistAdminLocalState();
   return created;
 }
 
@@ -556,7 +604,11 @@ export async function fetchAdminOverview() {
 }
 
 export function resetAdminDemoStateForTests() {
+  adminLocalHydrated = true;
   localEmployers = INITIAL_DEMO_EMPLOYERS.map((e) => ({ ...e }));
   localListings = INITIAL_DEMO_LISTINGS.map((l) => ({ ...l }));
   localAuditLogs = INITIAL_AUDIT_LOGS.map((a) => ({ ...a }));
+  AsyncStorage.multiRemove([ADMIN_EMPLOYERS_KEY, ADMIN_LISTINGS_KEY, ADMIN_AUDITS_KEY]).catch(
+    () => {}
+  );
 }
