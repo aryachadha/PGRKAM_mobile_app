@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="(candidate)" />
         <Stack.Screen name="(employer)" />
         <Stack.Screen name="(admin)" />
+        <Stack.Screen name="chat/[peerId]" />
       </Stack>
     </>
   );

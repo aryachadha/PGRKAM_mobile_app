@@ -144,14 +144,27 @@ export function SavedAndApplicationsScreen() {
               Applied {formatShortDate(item.created_at) || 'Recently'}
               {item.match_score ? ` • ${item.match_score}% match` : ''}
             </Text>
-            {item.status !== 'withdrawn' && item.status !== 'hired' ? (
+            <View style={styles.appActions}>
               <AppButton
-                title="Withdraw"
+                title="Message"
                 size="sm"
-                variant="outline"
-                onPress={() => setWithdrawTarget(item)}
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: `/chat/${item.employer_id || item.job_id}`,
+                    params: { name: item.company, jobId: item.job_id },
+                  })
+                }
               />
-            ) : null}
+              {item.status !== 'withdrawn' && item.status !== 'hired' ? (
+                <AppButton
+                  title="Withdraw"
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setWithdrawTarget(item)}
+                />
+              ) : null}
+            </View>
           </View>
         </AppCard>
       );
@@ -242,6 +255,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 12,
+  },
+  appActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
 });
