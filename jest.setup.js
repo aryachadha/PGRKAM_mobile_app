@@ -62,6 +62,22 @@ jest.mock('expo-sensors', () => ({
   },
 }));
 
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => {}),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'granted', canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted', canAskAgain: true })),
+  getExpoPushTokenAsync: jest.fn(async () => ({ data: 'ExponentPushToken[test]' })),
+  scheduleNotificationAsync: jest.fn(async () => 'notif-id-1'),
+  getLastNotificationResponseAsync: jest.fn(async () => null),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  AndroidImportance: { DEFAULT: 3 },
+}));
+
+jest.mock('expo-device', () => ({
+  isDevice: false,
+}));
+
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
   return {

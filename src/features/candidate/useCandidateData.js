@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { useLocationStore } from '../../store/locationStore';
+import { useNotificationStore } from '../../store/notificationStore';
 import { fetchOpportunities, fetchOpportunityById } from '../../services/jobsService';
+import { buildInteractionAffinity } from '../../services/recommendationService';
 import {
   fetchApplications,
   fetchCandidateNotifications,
@@ -35,22 +37,74 @@ export function useActiveCoordinates() {
 export function useOpportunitiesQuery() {
   const profile = useAuthStore((state) => state.profile);
   const { latitude, longitude } = useActiveCoordinates();
+  const preferredJobCategories = useNotificationStore((state) => state.preferredJobCategories);
+  const recommendationWeights = useNotificationStore((state) => state.recommendationWeights);
   const candProfile = profile?.candidateProfile || null;
 
   return useQuery({
-    queryKey: ['opportunities', latitude, longitude, candProfile?.skills?.join(',') || 'guest'],
-    queryFn: () => fetchOpportunities({ latitude, longitude, candidateProfile: candProfile }),
+    queryKey: [
+      'opportunities',
+      latitude,
+      longitude,
+      candProfile?.skills?.join(',') || 'guest',
+      preferredJobCategories.join(','),
+      recommendationWeights.skill,
+      recommendationWeights.location,
+    ],
+    queryFn: async () => {
+      const [savedIds, apps, recent] = await Promise.all([
+        fetchSavedJobIds(profile?.id),
+        fetchApplications(profile?.id),
+        fetchRecentlyViewed(),
+      ]);
+      const base = await fetchOpportunities({
+        latitude,
+        longitude,
+        candidateProfile: candProfile,
+        preferredCategories: preferredJobCategories,
+        weights: recommendationWeights,
+      });
+      const affinity = buildInteractionAffinity(base.items, {
+        savedIds,
+        appliedJobIds: apps.map((a) => a.job_id),
+        recentlyViewed: recent,
+      });
+      return fetchOpportunities({
+        latitude,
+        longitude,
+        candidateProfile: candProfile,
+        preferredCategories: preferredJobCategories,
+        weights: recommendationWeights,
+        affinity,
+      });
+    },
   });
 }
 
 export function useOpportunityDetailQuery(id) {
   const profile = useAuthStore((state) => state.profile);
   const { latitude, longitude } = useActiveCoordinates();
+  const preferredJobCategories = useNotificationStore((state) => state.preferredJobCategories);
+  const recommendationWeights = useNotificationStore((state) => state.recommendationWeights);
   const candProfile = profile?.candidateProfile || null;
 
   return useQuery({
-    queryKey: ['opportunity', id, latitude, longitude, candProfile?.skills?.join(',') || 'guest'],
-    queryFn: () => fetchOpportunityById(id, { latitude, longitude, candidateProfile: candProfile }),
+    queryKey: [
+      'opportunity',
+      id,
+      latitude,
+      longitude,
+      candProfile?.skills?.join(',') || 'guest',
+      recommendationWeights.skill,
+    ],
+    queryFn: () =>
+      fetchOpportunityById(id, {
+        latitude,
+        longitude,
+        candidateProfile: candProfile,
+        preferredCategories: preferredJobCategories,
+        weights: recommendationWeights,
+      }),
     enabled: Boolean(id),
   });
 }

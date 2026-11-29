@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,9 +11,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
+import { useNotificationStore } from '../../store/notificationStore';
 import { APP_INFO } from '../../constants';
 import {
   formatCategoryLabel,
@@ -28,15 +27,14 @@ import {
   AppCard,
   AppHeader,
   AppInput,
-  EmptyState,
   ErrorState,
   JobCard,
   LoadingState,
   LocationBadge,
-  NotificationCard,
   StatusBadge,
 } from '../../components';
 import { LocationSelectorSheet } from '../maps/LocationSelectorSheet';
+import { NotificationCenterModal } from '../notifications/NotificationCenterModal';
 import {
   useActiveCoordinates,
   useApplicationsQuery,
@@ -63,10 +61,10 @@ function SectionHeader({ title, actionLabel = 'See All', onAction }) {
 
 export function CandidateHomeScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors, typography, radii } = useTheme();
 
   const profile = useAuthStore((state) => state.profile);
+  const localInbox = useNotificationStore((state) => state.inbox);
   const { cityLabel, mode, searchRadiusKm } = useActiveCoordinates();
 
   const [searchText, setSearchText] = useState('');
@@ -187,7 +185,7 @@ export function CandidateHomeScreen() {
             accessibilityLabel="Open notification center"
           >
             <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
-            {notifications.some((n) => !n.is_read) ? (
+            {notifications.some((n) => !n.is_read) || localInbox.some((n) => !n.is_read) ? (
               <View style={[styles.unreadDot, { backgroundColor: colors.error }]} />
             ) : null}
           </Pressable>
@@ -365,48 +363,13 @@ export function CandidateHomeScreen() {
 
       <LocationSelectorSheet visible={locSheetOpen} onClose={() => setLocSheetOpen(false)} />
 
-      <Modal
+      <NotificationCenterModal
         visible={notifModalOpen}
-        animationType="slide"
-        onRequestClose={() => setNotifModalOpen(false)}
-      >
-        <View
-          style={[
-            styles.modalRoot,
-            { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 16) },
-          ]}
-        >
-          <View style={styles.modalHeader}>
-            <Text style={[typography.h2, { color: colors.textPrimary }]}>Notification Center</Text>
-            <AppButton
-              title="Close"
-              size="sm"
-              variant="outline"
-              onPress={() => setNotifModalOpen(false)}
-            />
-          </View>
-          <ScrollView contentContainerStyle={styles.modalScroll}>
-            {notifications.length === 0 ? (
-              <EmptyState
-                icon="notifications-off-outline"
-                title="You are all caught up"
-                description="Nearby opportunity alerts, skill workshops, and application updates will appear here."
-              />
-            ) : (
-              notifications.map((n) => (
-                <NotificationCard
-                  key={n.id}
-                  title={n.title}
-                  message={n.body}
-                  category={n.category}
-                  unread={!n.is_read}
-                  timestamp={formatShortDate(n.created_at)}
-                />
-              ))
-            )}
-          </ScrollView>
-        </View>
-      </Modal>
+        onClose={() => setNotifModalOpen(false)}
+        remoteNotifications={notifications}
+        opportunities={items}
+        savedIds={savedIds}
+      />
     </View>
   );
 }
