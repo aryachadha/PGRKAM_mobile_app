@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
+import { useNotificationStore } from '../../store/notificationStore';
 import {
   formatCategoryLabel,
   formatDistance,
@@ -44,6 +45,7 @@ export function JobDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { colors, typography, radii } = useTheme();
   const profile = useAuthStore((state) => state.profile);
+  const setActiveScreen = useNotificationStore((state) => state.setActiveScreen);
 
   const detailQuery = useOpportunityDetailQuery(typeof id === 'string' ? id : '');
   const savedQuery = useSavedJobsQuery();
@@ -69,6 +71,13 @@ export function JobDetailsScreen() {
   const existingApp = job
     ? applications.find((a) => a.job_id === job.id && a.status !== 'withdrawn')
     : null;
+
+  useEffect(() => {
+    if (job?.id) {
+      setActiveScreen('job', job.id);
+    }
+    return () => setActiveScreen(null, null);
+  }, [job?.id, setActiveScreen]);
 
   useEffect(() => {
     if (job?.id && recordedIdRef.current !== job.id) {
@@ -253,6 +262,36 @@ export function JobDetailsScreen() {
             </Text>
             <StatusBadge label={`${job.matchPercentage ?? 0}% Match`} tone="success" />
           </View>
+
+          {job.locationRelevance ? (
+            <Text style={[typography.caption, { color: colors.accent, marginTop: 4 }]}>
+              Location Relevance: {job.locationRelevance} •{' '}
+              {job.modelSource === 'ml-service' ? 'ML Service' : 'Local Baseline'}:{' '}
+              {job.modelVersion || 'weighted-baseline-v1'}
+            </Text>
+          ) : null}
+
+          {job.factorBreakdown ? (
+            <View style={[styles.breakdownGrid, { borderColor: colors.border }]}>
+              {[
+                { key: 'skill', label: 'Skill' },
+                { key: 'location', label: 'Location' },
+                { key: 'experience', label: 'Exp' },
+                { key: 'education', label: 'Edu' },
+                { key: 'salary', label: 'Salary' },
+                { key: 'category', label: 'Cat' },
+              ].map((factor) => (
+                <View key={factor.key} style={styles.breakdownItem}>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    {factor.label}
+                  </Text>
+                  <Text style={[typography.bodyMedium, { color: colors.primary }]}>
+                    +{job.factorBreakdown[factor.key] ?? 0}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {job.matchReasons?.length > 0 ? (
             <View style={styles.reasonsList}>
@@ -465,6 +504,18 @@ const styles = StyleSheet.create({
   },
   factCell: { width: '46%', gap: 2 },
   matchHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  breakdownGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  breakdownItem: {
+    width: '30%',
+    gap: 1,
+  },
   reasonsList: { marginTop: 10, gap: 6 },
   reasonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   subHeading: { marginTop: 14, marginBottom: 8 },

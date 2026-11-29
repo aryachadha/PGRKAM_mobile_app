@@ -11,6 +11,7 @@ import {
   updateEmployerApplicationStatus,
   upsertEmployerJob,
 } from '../../services/employerService';
+import { fetchEmployerAnalytics } from '../../services/analyticsService';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../utils/haptics';
 
 export function useEmployerJobsQuery() {
@@ -106,6 +107,14 @@ export function useDiscoverCandidatesQuery({
         educationFilter,
       }),
     enabled: Boolean(job),
+  });
+}
+
+export function useEmployerAnalyticsQuery() {
+  const user = useAuthStore((state) => state.user);
+  return useQuery({
+    queryKey: ['employer-analytics', user?.id || 'local'],
+    queryFn: () => fetchEmployerAnalytics(user?.id),
   });
 }
 
