@@ -55,7 +55,8 @@
         {
           "cameraPermission": "Allow GeoCareer AR to access your camera to show nearby job and skill program overlays in AR."
         }
-      ]
+      ],
+      "expo-notifications"
     ]
   }
 }

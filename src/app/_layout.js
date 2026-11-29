@@ -16,12 +16,14 @@ import { ThemeProvider, useTheme } from '../theme';
 import { queryClient } from '../services/queryClient';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { useAppLifecycle } from '../hooks/useAppLifecycle';
+import { useNotificationSetup } from '../hooks/useNotificationSetup';
 import { ErrorBoundary, LoadingState } from '../components';
 
 function RootNavigator() {
   const { isDark } = useTheme();
   useAuthSession();
   useAppLifecycle();
+  useNotificationSetup();
 
   return (
     <>

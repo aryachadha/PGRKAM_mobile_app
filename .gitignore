@@ -41,3 +41,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Python / ML service
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+backend/node_modules/

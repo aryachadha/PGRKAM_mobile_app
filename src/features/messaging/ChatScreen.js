@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
+import { useNotificationStore } from '../../store/notificationStore';
 import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
 import {
   dispatchMessage,
@@ -40,6 +41,7 @@ export function ChatScreen() {
   const { colors, typography, fonts, radii } = useTheme();
 
   const user = useAuthStore((state) => state.user);
+  const setActiveScreen = useNotificationStore((state) => state.setActiveScreen);
   const currentUserId = user?.id || 'local-user';
   const peerId = typeof params.peerId === 'string' ? params.peerId : 'peer-1';
   const peerName = typeof params.name === 'string' ? params.name : 'Contact';
@@ -48,6 +50,11 @@ export function ChatScreen() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    setActiveScreen('chat', peerId);
+    return () => setActiveScreen(null, null);
+  }, [peerId, setActiveScreen]);
 
   useEffect(() => {
     let active = true;
