@@ -53,7 +53,7 @@ export default function IndexRoute() {
     };
   }, []);
 
-  if (!hydrated || !isAuthInitialized) {
+  if ((!hydrated && !areAllStoresHydrated()) || !isAuthInitialized) {
     return <LoadingState message="Restoring your session..." />;
   }
 

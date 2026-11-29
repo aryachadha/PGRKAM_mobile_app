@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker } from 'react-native-maps';
+import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../theme';
 import { DEFAULT_SKILLS } from '../../services/profileService';
 import { formatDistance } from '../../utils/formatters';
+import { loadNativeMapComponents } from '../../utils/mapsSafety';
 import {
   AppButton,
   AppCard,
@@ -15,6 +15,7 @@ import {
   EmptyState,
   ErrorState,
   FilterBottomSheet,
+  InteractiveMapFallback,
   LoadingState,
   LocationBadge,
   MapMarker,
@@ -38,7 +39,7 @@ const EDU_LEVELS = ['all', '10th', 'ITI', 'Graduate'];
 
 export function DiscoverCandidatesScreen() {
   const router = useRouter();
-  const { colors, typography, radii } = useTheme();
+  const { colors, typography } = useTheme();
   const jobsQuery = useEmployerJobsQuery();
   const { isRealtimeConnected } = useRealtimeEmployerUpdates();
 
@@ -168,68 +169,84 @@ export function DiscoverCandidatesScreen() {
         </View>
       ) : viewMode === 'map' ? (
         <View style={styles.mapWrap}>
-          {Platform.OS === 'web' ? (
-            <View
-              style={[
-                styles.webMapFallback,
-                { backgroundColor: colors.surfaceMuted, borderRadius: radii.lg },
-              ]}
-            >
-              <Ionicons name="people-outline" size={34} color={colors.primary} />
-              <Text style={[typography.h3, { color: colors.textPrimary }]}>
-                Candidate Map Ready ({candidates.length} coarse pins)
-              </Text>
-              <Text
-                style={[typography.bodySmall, styles.centerText, { color: colors.textSecondary }]}
-              >
-                Interactive candidate markers display rounded area coordinates on iOS/Android Expo
-                Go.
-              </Text>
-            </View>
-          ) : (
-            <MapView
-              style={StyleSheet.absoluteFill}
-              initialRegion={{
-                latitude: activeJob.latitude || 30.7333,
-                longitude: activeJob.longitude || 76.7794,
-                latitudeDelta: Math.max(0.08, (radiusKm / 111) * 2.4),
-                longitudeDelta: Math.max(0.08, (radiusKm / 111) * 2.4),
-              }}
-            >
-              <Circle
-                center={{
-                  latitude: activeJob.latitude || 30.7333,
-                  longitude: activeJob.longitude || 76.7794,
-                }}
-                radius={radiusKm * 1000}
-                strokeColor="rgba(81, 70, 229, 0.55)"
-                fillColor="rgba(81, 70, 229, 0.10)"
-              />
+          {(() => {
+            const nativeMaps = loadNativeMapComponents();
+            const NativeMapView = nativeMaps?.MapView;
+            const NativeCircle = nativeMaps?.Circle;
+            const NativeMarker = nativeMaps?.Marker;
 
-              <Marker
-                coordinate={{
-                  latitude: activeJob.latitude || 30.7333,
-                  longitude: activeJob.longitude || 76.7794,
-                }}
-                title={activeJob.title}
-              >
-                <MapMarker type={activeJob.category || 'job'} label="Job Site" selected />
-              </Marker>
-
-              {candidates.map((cand) => (
-                <Marker
-                  key={cand.candidate_id}
-                  coordinate={{
-                    latitude: cand.coarse_latitude || 30.73,
-                    longitude: cand.coarse_longitude || 76.78,
+            if (!NativeMapView) {
+              return (
+                <InteractiveMapFallback
+                  title={`Candidate Map Ready (${candidates.length} coarse pins)`}
+                  subtitle={`${activeJob.location_name || activeJob.city} • ${radiusKm} km radius`}
+                  selectedId={selectedCandidate?.candidate_id}
+                  onSelectPin={(pin) => {
+                    const match = candidates.find((c) => c.candidate_id === pin.id);
+                    if (match) setSelectedCandidate(match);
                   }}
-                  onPress={() => setSelectedCandidate(cand)}
-                >
-                  <MapMarker type="candidate" label={`${cand.matchPercentage}%`} />
-                </Marker>
-              ))}
-            </MapView>
-          )}
+                  pins={candidates.map((cand) => ({
+                    id: cand.candidate_id,
+                    type: 'candidate',
+                    label: `${cand.matchPercentage}%`,
+                    title: cand.display_name,
+                    distanceLabel: cand.coarse_city || formatDistance(cand.distanceKm),
+                  }))}
+                />
+              );
+            }
+
+            return (
+              <NativeMapView
+                style={StyleSheet.absoluteFill}
+                initialRegion={{
+                  latitude: activeJob.latitude || 30.7333,
+                  longitude: activeJob.longitude || 76.7794,
+                  latitudeDelta: Math.max(0.08, (radiusKm / 111) * 2.4),
+                  longitudeDelta: Math.max(0.08, (radiusKm / 111) * 2.4),
+                }}
+              >
+                {NativeCircle ? (
+                  <NativeCircle
+                    center={{
+                      latitude: activeJob.latitude || 30.7333,
+                      longitude: activeJob.longitude || 76.7794,
+                    }}
+                    radius={radiusKm * 1000}
+                    strokeColor="rgba(81, 70, 229, 0.55)"
+                    fillColor="rgba(81, 70, 229, 0.10)"
+                  />
+                ) : null}
+
+                {NativeMarker ? (
+                  <NativeMarker
+                    coordinate={{
+                      latitude: activeJob.latitude || 30.7333,
+                      longitude: activeJob.longitude || 76.7794,
+                    }}
+                    title={activeJob.title}
+                  >
+                    <MapMarker type={activeJob.category || 'job'} label="Job Site" selected />
+                  </NativeMarker>
+                ) : null}
+
+                {NativeMarker
+                  ? candidates.map((cand) => (
+                      <NativeMarker
+                        key={cand.candidate_id}
+                        coordinate={{
+                          latitude: cand.coarse_latitude || 30.73,
+                          longitude: cand.coarse_longitude || 76.78,
+                        }}
+                        onPress={() => setSelectedCandidate(cand)}
+                      >
+                        <MapMarker type="candidate" label={`${cand.matchPercentage}%`} />
+                      </NativeMarker>
+                    ))
+                  : null}
+              </NativeMapView>
+            );
+          })()}
         </View>
       ) : (
         <FlatList
@@ -384,15 +401,6 @@ const styles = StyleSheet.create({
   listContent: { padding: 16, gap: 12, paddingBottom: 36 },
   emptyPad: { flex: 1, justifyContent: 'center', padding: 20 },
   mapWrap: { flex: 1, marginTop: 10 },
-  webMapFallback: {
-    flex: 1,
-    margin: 16,
-    padding: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  centerText: { textAlign: 'center', maxWidth: 300 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   modalCard: { marginBottom: 8 },
   modalSkills: { marginTop: 8 },

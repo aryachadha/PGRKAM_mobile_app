@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useNotificationStore } from '../../store/notificationStore';
+import { loadNativeMapComponents } from '../../utils/mapsSafety';
 import {
   formatCategoryLabel,
   formatDistance,
@@ -28,6 +28,7 @@ import {
 import {
   AppButton,
   AppCard,
+  InteractiveMapFallback,
   AppHeader,
   AppInput,
   CustomModal,
@@ -454,25 +455,38 @@ export function JobDetailsScreen() {
               { backgroundColor: colors.surfaceMuted, borderRadius: radii.md },
             ]}
           >
-            {Platform.OS !== 'web' && job.latitude && job.longitude ? (
-              <MapView
-                style={styles.miniMap}
-                scrollEnabled={false}
-                zoomEnabled={false}
-                initialRegion={{
-                  latitude: job.latitude,
-                  longitude: job.longitude,
-                  latitudeDelta: 0.025,
-                  longitudeDelta: 0.025,
-                }}
-              >
-                <Marker coordinate={{ latitude: job.latitude, longitude: job.longitude }}>
-                  <MapMarker type={job.category} label={job.city} selected />
-                </Marker>
-              </MapView>
-            ) : (
-              <MapMarker type={job.category} label={job.city} selected />
-            )}
+            {(() => {
+              const nativeMaps = loadNativeMapComponents();
+              const NativeMapView = nativeMaps?.MapView;
+              const NativeMarker = nativeMaps?.Marker;
+
+              if (NativeMapView && NativeMarker && job.latitude && job.longitude) {
+                return (
+                  <NativeMapView
+                    style={styles.miniMap}
+                    scrollEnabled={false}
+                    zoomEnabled={false}
+                    initialRegion={{
+                      latitude: job.latitude,
+                      longitude: job.longitude,
+                      latitudeDelta: 0.025,
+                      longitudeDelta: 0.025,
+                    }}
+                  >
+                    <NativeMarker coordinate={{ latitude: job.latitude, longitude: job.longitude }}>
+                      <MapMarker type={job.category} label={job.city} selected />
+                    </NativeMarker>
+                  </NativeMapView>
+                );
+              }
+
+              return (
+                <InteractiveMapFallback
+                  compact
+                  pins={[{ id: job.id, type: job.category, label: job.city, selected: true }]}
+                />
+              );
+            })()}
             <Text style={[typography.caption, styles.locCoords, { color: colors.textSecondary }]}>
               {job.location_name} ({job.latitude?.toFixed(4)}, {job.longitude?.toFixed(4)})
             </Text>

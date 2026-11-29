@@ -3,21 +3,17 @@
     "name": "GeoCareer AR",
     "slug": "geocareer-ar",
     "scheme": "geocareer-ar",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#5146E5"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "in.gov.pgrkam.geocareerar"
     },
     "android": {
       "package": "in.gov.pgrkam.geocareerar",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#5146E5",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -62,7 +58,16 @@
           "cameraPermission": "Allow GeoCareer AR to access your camera to show nearby job and skill program overlays in AR."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#5146E5"
+        }
+      ]
     ],
     "extra": {
       "router": {

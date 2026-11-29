@@ -1,15 +1,22 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker } from 'react-native-maps';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { formatCategoryLabel, formatDistance, formatSalaryRange } from '../../utils/formatters';
-import { AppButton, AppCard, LocationBadge, MapMarker, StatusBadge } from '../../components';
+import { loadNativeMapComponents } from '../../utils/mapsSafety';
+import {
+  AppButton,
+  AppCard,
+  InteractiveMapFallback,
+  LocationBadge,
+  MapMarker,
+  StatusBadge,
+} from '../../components';
 import { triggerLightHaptic } from '../../utils/haptics';
 
 /**
- * Interactive Geographical Opportunity Map using react-native-maps.
- * Displays current user/hub position, configurable radius circle, and category pins.
+ * Interactive Geographical Opportunity Map using react-native-maps when available,
+ * with an interactive Punjab coordinate-pin fallback when Maps SDK or API key is absent.
  */
 export function OpportunityMapView({
   items = [],
@@ -26,6 +33,7 @@ export function OpportunityMapView({
   const mapRef = useRef(null);
   const { colors, typography, radii, shadows } = useTheme();
   const [selectedId, setSelectedId] = useState(items[0]?.id || null);
+  const nativeMaps = useMemo(() => loadNativeMapComponents(), []);
 
   const selectedJob = useMemo(
     () => items.find((item) => item.id === selectedId) || items[0] || null,
@@ -44,76 +52,87 @@ export function OpportunityMapView({
 
   const handleRecenter = () => {
     triggerLightHaptic();
-    mapRef.current?.animateToRegion(region, 450);
+    if (nativeMaps && mapRef.current?.animateToRegion) {
+      mapRef.current.animateToRegion(region, 450);
+    } else if (items[0]) {
+      setSelectedId(items[0].id);
+    }
   };
 
-  if (Platform.OS === 'web') {
-    return (
-      <View
-        style={[
-          styles.webFallback,
-          { backgroundColor: colors.surfaceMuted, borderRadius: radii.lg },
-        ]}
-      >
-        <Ionicons name="map-outline" size={36} color={colors.primary} />
-        <Text style={[typography.h3, { color: colors.textPrimary }]}>
-          Native Map Ready ({items.length} pins)
-        </Text>
-        <Text style={[typography.bodySmall, styles.centerText, { color: colors.textSecondary }]}>
-          Interactive `react-native-maps` pins and radius circle render on Android and iOS devices
-          in Expo Go.
-        </Text>
-      </View>
-    );
-  }
+  const NativeMapView = nativeMaps?.MapView;
+  const NativeCircle = nativeMaps?.Circle;
+  const NativeMarker = nativeMaps?.Marker;
 
   return (
     <View style={styles.container}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={region}
-        region={region}
-        showsUserLocation={isLiveGps}
-        showsMyLocationButton={false}
-      >
-        {radiusKm ? (
-          <Circle
-            center={{ latitude: centerLat, longitude: centerLng }}
-            radius={radiusKm * 1000}
-            strokeColor="rgba(81, 70, 229, 0.55)"
-            fillColor="rgba(81, 70, 229, 0.10)"
-            strokeWidth={1.5}
-          />
-        ) : null}
-
-        <Marker
-          coordinate={{ latitude: centerLat, longitude: centerLng }}
-          title={cityLabel}
-          description={isLiveGps ? 'Your GPS location' : 'Selected Punjab hub'}
+      {NativeMapView ? (
+        <NativeMapView
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          initialRegion={region}
+          region={region}
+          showsUserLocation={isLiveGps}
+          showsMyLocationButton={false}
         >
-          <View style={[styles.userDotOuter, { backgroundColor: colors.accentSoft }]}>
-            <View style={[styles.userDotInner, { backgroundColor: colors.accent }]} />
-          </View>
-        </Marker>
-
-        {items.map((item) => (
-          <Marker
-            key={item.id}
-            coordinate={{ latitude: item.latitude, longitude: item.longitude }}
-            onPress={() => {
-              triggerLightHaptic();
-              setSelectedId(item.id);
-            }}
-          >
-            <MapMarker
-              type={item.category}
-              label={formatDistance(item.distanceKm)}
-              selected={selectedJob?.id === item.id}
+          {radiusKm && NativeCircle ? (
+            <NativeCircle
+              center={{ latitude: centerLat, longitude: centerLng }}
+              radius={radiusKm * 1000}
+              strokeColor="rgba(81, 70, 229, 0.55)"
+              fillColor="rgba(81, 70, 229, 0.10)"
+              strokeWidth={1.5}
             />
-          </Marker>
-        ))}
-      </MapView>
+          ) : null}
+
+          {NativeMarker ? (
+            <NativeMarker
+              coordinate={{ latitude: centerLat, longitude: centerLng }}
+              title={cityLabel}
+              description={isLiveGps ? 'Your GPS location' : 'Selected Punjab hub'}
+            >
+              <View style={[styles.userDotOuter, { backgroundColor: colors.accentSoft }]}>
+                <View style={[styles.userDotInner, { backgroundColor: colors.accent }]} />
+              </View>
+            </NativeMarker>
+          ) : null}
+
+          {NativeMarker
+            ? items.map((item) => (
+                <NativeMarker
+                  key={item.id}
+                  coordinate={{ latitude: item.latitude, longitude: item.longitude }}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setSelectedId(item.id);
+                  }}
+                >
+                  <MapMarker
+                    type={item.category}
+                    label={formatDistance(item.distanceKm)}
+                    selected={selectedJob?.id === item.id}
+                  />
+                </NativeMarker>
+              ))
+            : null}
+        </NativeMapView>
+      ) : (
+        <InteractiveMapFallback
+          title={`Punjab Opportunity Pins (${items.length})`}
+          subtitle={`Centered on ${cityLabel} • Tap a pin to preview role details`}
+          selectedId={selectedJob?.id}
+          onSelectPin={(pin) => {
+            triggerLightHaptic();
+            setSelectedId(pin.id);
+          }}
+          pins={items.map((item) => ({
+            id: item.id,
+            type: item.category,
+            label: formatDistance(item.distanceKm),
+            title: item.title,
+            distanceLabel: item.company,
+          }))}
+        />
+      )}
 
       <View style={styles.overlayTop}>
         <LocationBadge
@@ -200,15 +219,6 @@ export function OpportunityMapView({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  webFallback: {
-    flex: 1,
-    margin: 16,
-    padding: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  centerText: { textAlign: 'center', maxWidth: 300 },
   userDotOuter: {
     width: 26,
     height: 26,

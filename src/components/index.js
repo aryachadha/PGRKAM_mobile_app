@@ -17,3 +17,4 @@ export { MapMarker } from './MapMarker';
 export { ARJobMarker } from './ARJobMarker';
 export { StatusBadge } from './StatusBadge';
 export { ErrorBoundary } from './ErrorBoundary';
+export { InteractiveMapFallback } from './InteractiveMapFallback';

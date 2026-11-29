@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../src/theme';
@@ -8,6 +9,7 @@ import { ExploreJobsScreen } from '../../src/features/jobs/ExploreJobsScreen';
 import { useLocationStore } from '../../src/store/locationStore';
 import { DEMO_OPPORTUNITIES } from '../../src/constants/demoCatalog';
 import { enrichOpportunities } from '../../src/services/jobsService';
+import { canUseNativeGoogleMaps, loadNativeMapComponents } from '../../src/utils/mapsSafety';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
@@ -101,5 +103,40 @@ describe('Phase 4 Map & Location Selector Components', () => {
       expect(useLocationStore.getState().mode).toBe('gps');
       expect(useLocationStore.getState().cityLabel).toBe('Sector 17, Chandigarh');
     });
+  });
+
+  it('uses InteractiveMapFallback on standalone Android without Google Maps API key', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+
+    try {
+      expect(canUseNativeGoogleMaps()).toBe(false);
+      expect(loadNativeMapComponents()).toBeNull();
+
+      const onSelectJob = jest.fn();
+      const enriched = enrichOpportunities(DEMO_OPPORTUNITIES.slice(0, 2), {
+        latitude: 30.7333,
+        longitude: 76.7794,
+      });
+
+      const { getByLabelText, getByText } = await renderWithTheme(
+        <OpportunityMapView
+          items={enriched}
+          centerLat={30.7333}
+          centerLng={76.7794}
+          cityLabel="Chandigarh"
+          radiusKm={25}
+          savedIds={[]}
+          onSelectJob={onSelectJob}
+        />
+      );
+
+      expect(getByLabelText('Interactive Punjab map')).toBeTruthy();
+      expect(getByText('Punjab Opportunity Pins (2)')).toBeTruthy();
+      await fireEvent.press(getByText('View Details'));
+      expect(onSelectJob).toHaveBeenCalledWith('demo-job-1');
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => originalOs });
+    }
   });
 });

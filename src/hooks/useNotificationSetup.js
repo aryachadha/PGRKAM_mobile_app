@@ -20,19 +20,24 @@ export function useNotificationSetup() {
     if (Platform.OS === 'web') return undefined;
 
     let mounted = true;
+    let subscription = null;
 
-    Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
-        if (!mounted || !response) return;
-        const data = response.notification?.request?.content?.data;
+    try {
+      Notifications.getLastNotificationResponseAsync?.()
+        ?.then((response) => {
+          if (!mounted || !response) return;
+          const data = response.notification?.request?.content?.data;
+          navigateFromNotificationData(data, router);
+        })
+        ?.catch(() => {});
+
+      subscription = Notifications.addNotificationResponseReceivedListener?.((response) => {
+        const data = response?.notification?.request?.content?.data;
         navigateFromNotificationData(data, router);
-      })
-      .catch(() => {});
-
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification?.request?.content?.data;
-      navigateFromNotificationData(data, router);
-    });
+      });
+    } catch {
+      // Safe no-op if native notification module isn't ready
+    }
 
     return () => {
       mounted = false;

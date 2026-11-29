@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
+import {
+  hideAsync as hideSplashScreenAsync,
+  preventAutoHideAsync as preventSplashScreenAutoHideAsync,
+} from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,6 +22,8 @@ import { useAuthSession } from '../hooks/useAuthSession';
 import { useAppLifecycle } from '../hooks/useAppLifecycle';
 import { useNotificationSetup } from '../hooks/useNotificationSetup';
 import { ErrorBoundary, LoadingState } from '../components';
+
+preventSplashScreenAutoHideAsync?.().catch?.(() => {});
 
 function RootNavigator() {
   const { isDark } = useTheme();
@@ -48,6 +54,12 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      hideSplashScreenAsync?.().catch?.(() => {});
+    }
+  }, [fontsLoaded, fontError]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
